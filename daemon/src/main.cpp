@@ -577,7 +577,8 @@ int main(int argc, char **argv)
             << QStringLiteral("cache purge failed: provider=netease marker=%1 error=%2")
                    .arg(neteasePurgeMarker, quoted(neteasePurgeError));
     }
-    Resolver resolver(store, providers, config.filterCredits());
+    Resolver resolver(store, providers, config.filterCredits(), nullptr, {},
+                      config.preferWordByWord());
     SnapshotWriter snapshots;
     // One-time, idempotent: cleans up a leftover `@Invalid()` literal on
     // players/blacklist, filter/musicUrlPrefixes and filter/platforms
@@ -728,7 +729,9 @@ int main(int argc, char **argv)
         }
         if (resolved.state == QStringLiteral("ok") && resolved.ref) {
             const qsizetype currentIndex = effectiveOrder.indexOf(resolved.ref->provider);
-            if (currentIndex >= 0 && currentIndex < mprisIndex) {
+            const bool seekingWordByWordUpgrade = config.preferWordByWord()
+                && manualPref.isEmpty() && !resolved.document.hasWords;
+            if (currentIndex >= 0 && currentIndex < mprisIndex && !seekingWordByWordUpgrade) {
                 return;
             }
         }

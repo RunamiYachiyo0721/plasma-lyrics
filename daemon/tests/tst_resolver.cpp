@@ -69,15 +69,19 @@ public:
             callback({LyricDocument{}, {}});
             return;
         }
-        callback({LyricDocument{{{1000, 2000,
-                                  m_creditOnly ? QStringLiteral("作词：Someone")
-                                               : QStringLiteral("line"),
-                                  std::nullopt, std::nullopt, std::nullopt, m_creditOnly}},
-                                0, false}, {}});
+        LyricLine line{1000, 2000,
+                       m_creditOnly ? QStringLiteral("作词：Someone")
+                                    : QStringLiteral("line"),
+                       std::nullopt, std::nullopt, std::nullopt, m_creditOnly};
+        if (m_wordTimed && !m_creditOnly) {
+            line.words = QList<LyricWord>{{1000, 2000, QStringLiteral("line"), std::nullopt}};
+        }
+        callback({LyricDocument{{std::move(line)}, 0, m_wordTimed && !m_creditOnly}, {}});
     }
     void setNoCandidates(bool noCandidates = true) { m_noCandidates = noCandidates; }
     void setEmptyDocument(bool emptyDocument = true) { m_emptyDocument = emptyDocument; }
     void setCreditOnly(bool creditOnly = true) { m_creditOnly = creditOnly; }
+    void setWordTimed(bool wordTimed = true) { m_wordTimed = wordTimed; }
     void setCacheableMiss(bool cacheableMiss) { m_cacheableMiss = cacheableMiss; }
     int searchCount() const { return m_searchCount; }
     int fetchCount() const { return m_fetchCount; }
@@ -91,6 +95,7 @@ private:
     bool m_noCandidates = false;
     bool m_emptyDocument = false;
     bool m_creditOnly = false;
+    bool m_wordTimed = false;
     bool m_cacheableMiss = true;
     int m_searchCount = 0;
     int m_fetchCount = 0;
@@ -2311,6 +2316,152 @@ private Q_SLOTS:
         QCOMPARE(emissions.last().ref->provider, QStringLiteral("mpris"));
         QCOMPARE(emissions.last().document.lines.first().text, QStringLiteral("Updated"));
         QCOMPARE(emissions.last().document.lines.first().startMs, 1500);
+    }
+
+    void preferWordByWordPublishesLineFallbackAndUpgradesToLaterWordTimedSource()
+    {
+        QTemporaryDir directory;
+        LyricStore store(directory.filePath(QStringLiteral("lyrics.db")));
+        QVERIFY(store.open());
+        TestProvider netease(QStringLiteral("netease"));
+        TestProvider kugou(QStringLiteral("kugou"));
+        kugou.setWordTimed(true);
+        Resolver resolver(store, {&netease, &kugou}, true, nullptr, {}, true);
+
+        MprisState state;
+        state.music = true;
+        state.fingerprint = QStringLiteral("prefer-wbw:upgrade");
+        state.title = QStringLiteral("Song");
+        state.artists = {QStringLiteral("Artist")};
+        state.lengthUs = 180000000;
+
+        QList<ResolvedLyric> emissions;
+        connect(&resolver, &Resolver::resolved, this,
+                [&](const QString &, const ResolvedLyric &lyric) { emissions.append(lyric); });
+
+        // First resolve publishes netease line-level immediately, then upgrades to kugou word-timed.
+        resolver.resolve(state, QStringLiteral("track-changed"));
+        QCOMPARE(emissions.size(), 2);
+        QCOMPARE(emissions[0].ref->provider, QStringLiteral("netease"));
+        QVERIFY(!emissions[0].document.hasWords);
+        QCOMPARE(emissions[1].ref->provider, QStringLiteral("kugou"));
+        QVERIFY(emissions[1].document.hasWords);
+        QCOMPARE(netease.searchCount(), 1);
+        QCOMPARE(kugou.searchCount(), 1);
+
+        // Replaying the track serves the cached word-timed kugou result without hitting kugou again.
+        emissions.clear();
+        resolver.resolve(state, QStringLiteral("track-changed"));
+        QCOMPARE(emissions.size(), 1);
+        QCOMPARE(emissions.first().ref->provider, QStringLiteral("kugou"));
+        QVERIFY(emissions.first().document.hasWords);
+        QCOMPARE(kugou.searchCount(), 1);
+    }
+
+    void preferWordByWordKeepsHighestPriorityLineFallbackWhenNoWordTimedExists()
+    {
+        QTemporaryDir directory;
+        LyricStore store(directory.filePath(QStringLiteral("lyrics.db")));
+        QVERIFY(store.open());
+        TestProvider netease(QStringLiteral("netease"));
+        TestProvider qishui(QStringLiteral("qishui"));
+        Resolver resolver(store, {&netease, &qishui}, true, nullptr, {}, true);
+
+        MprisState state;
+        state.music = true;
+        state.fingerprint = QStringLiteral("prefer-wbw:line-only");
+        state.title = QStringLiteral("Line Only");
+        state.artists = {QStringLiteral("Artist")};
+        state.lengthUs = 180000000;
+
+        QList<ResolvedLyric> emissions;
+        connect(&resolver, &Resolver::resolved, this,
+                [&](const QString &, const ResolvedLyric &lyric) { emissions.append(lyric); });
+
+        resolver.resolve(state, QStringLiteral("track-changed"));
+        QCOMPARE(emissions.size(), 1);
+        QCOMPARE(emissions.first().ref->provider, QStringLiteral("netease"));
+        QCOMPARE(netease.searchCount(), 1);
+        QCOMPARE(qishui.searchCount(), 1);
+
+        // Replay must hit cache for both and perform zero network searches.
+        emissions.clear();
+        resolver.resolve(state, QStringLiteral("track-changed"));
+        QCOMPARE(emissions.size(), 1);
+        QCOMPARE(emissions.first().ref->provider, QStringLiteral("netease"));
+        QCOMPARE(netease.searchCount(), 1);
+        QCOMPARE(qishui.searchCount(), 1);
+    }
+
+    void preferWordByWordRespectsManualProviderSelection()
+    {
+        QTemporaryDir directory;
+        LyricStore store(directory.filePath(QStringLiteral("lyrics.db")));
+        QVERIFY(store.open());
+        TestProvider netease(QStringLiteral("netease"));
+        TestProvider kugou(QStringLiteral("kugou"));
+        kugou.setWordTimed(true);
+        Resolver resolver(store, {&netease, &kugou}, true, nullptr, {}, true);
+
+        MprisState state;
+        state.music = true;
+        state.fingerprint = QStringLiteral("prefer-wbw:manual");
+        state.title = QStringLiteral("Manual Song");
+        state.artists = {QStringLiteral("Artist")};
+        state.lengthUs = 180000000;
+        QVERIFY(store.setPreferredProvider(state.fingerprint, QStringLiteral("netease")));
+
+        QList<ResolvedLyric> emissions;
+        connect(&resolver, &Resolver::resolved, this,
+                [&](const QString &, const ResolvedLyric &lyric) { emissions.append(lyric); });
+
+        resolver.resolve(state, QStringLiteral("track-changed"));
+        QCOMPARE(emissions.size(), 1);
+        QCOMPARE(emissions.first().ref->provider, QStringLiteral("netease"));
+        QCOMPARE(kugou.searchCount(), 0);
+    }
+
+    void preferWordByWordUpgradesLineFallbackWhenLaterLiveMprisDeliversWordTimings()
+    {
+        QTemporaryDir directory;
+        LyricStore store(directory.filePath(QStringLiteral("lyrics.db")));
+        QVERIFY(store.open());
+        TestProvider netease(QStringLiteral("netease"));
+        MprisProvider mpris;
+        Resolver resolver(store, {&netease, &mpris}, true, nullptr, {}, true);
+
+        MprisState state;
+        state.music = true;
+        state.service = QStringLiteral("org.mpris.MediaPlayer2.yunting");
+        state.fingerprint = QStringLiteral("prefer-wbw:mpris-late-upgrade");
+        state.title = QStringLiteral("Late Upgrade");
+        state.artists = {QStringLiteral("Artist")};
+        state.lengthUs = 180000000;
+
+        QList<ResolvedLyric> emissions;
+        connect(&resolver, &Resolver::resolved, this,
+                [&](const QString &, const ResolvedLyric &lyric) { emissions.append(lyric); });
+
+        // Track starts before MPRIS has lyrics: netease provides line-level fallback.
+        resolver.resolve(state, QStringLiteral("track-changed"));
+        QCOMPARE(emissions.size(), 1);
+        QCOMPARE(emissions.last().ref->provider, QStringLiteral("netease"));
+        QVERIFY(!emissions.last().document.hasWords);
+        QCOMPARE(netease.searchCount(), 1);
+
+        // MPRIS delivers word-timed lyrics later: upgrades without re-searching netease.
+        state.structuredLyrics = QStringLiteral(
+            R"({"version":1,"songId":99,"hasWords":true,"lines":[)"
+            R"({"startMs":1000,"endMs":2500,"text":"Word","words":[)"
+            R"({"startMs":1000,"endMs":2500,"text":"Word"}]}]})");
+        resolver.resolve(state, {.force = false,
+                                 .preferCache = false,
+                                 .existing = emissions.last(),
+                                 .trigger = QStringLiteral("mpris-lyrics")});
+        QCOMPARE(emissions.size(), 2);
+        QCOMPARE(emissions.last().ref->provider, QStringLiteral("mpris"));
+        QVERIFY(emissions.last().document.hasWords);
+        QCOMPARE(netease.searchCount(), 1);
     }
 };
 
