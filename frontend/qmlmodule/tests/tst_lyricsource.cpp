@@ -916,6 +916,16 @@ private Q_SLOTS:
 
         QCOMPARE(source.providerDisplayName(QStringLiteral("mpris")),
                  QStringLiteral("Player (MPRIS)"));
+        QCOMPARE(source.providerDisplayName(QStringLiteral("kugou")),
+                 QStringLiteral("Kugou Music"));
+        QCOMPARE(source.providerDisplayName(QStringLiteral("qishui")),
+                 QStringLiteral("Soda Music"));
+        QCOMPARE(source.providerDisplayName(QStringLiteral("kuwo")),
+                 QStringLiteral("Kuwo Music"));
+        QCOMPARE(source.providerDisplayName(QStringLiteral("petitlyrics")),
+                 QStringLiteral("PetitLyrics"));
+        QCOMPARE(source.providerDisplayName(QStringLiteral("deezer")),
+                 QStringLiteral("Deezer"));
         QCOMPARE(source.providerDisplayName(QStringLiteral("waylyrics")),
                  QStringLiteral("Waylyrics import"));
         QCOMPARE(source.providerDisplayName(QStringLiteral("amll")),

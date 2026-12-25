@@ -13,10 +13,17 @@ const QStringList &Config::builtInProviderOrder()
 {
     // mpris goes first so players that publish their own synchronized lyrics
     // (such as Yunting's word-by-word payload) are used directly without extra
-    // network lookups; qq stays last unless reordered by the user.
-    static const QStringList order{QStringLiteral("mpris"), QStringLiteral("local"),
-                                   QStringLiteral("netease"), QStringLiteral("amll"),
-                                   QStringLiteral("qq")};
+    // network lookups; additional anonymous word-timed providers follow after qq.
+    static const QStringList order{QStringLiteral("mpris"),
+                                   QStringLiteral("local"),
+                                   QStringLiteral("netease"),
+                                   QStringLiteral("amll"),
+                                   QStringLiteral("qq"),
+                                   QStringLiteral("kugou"),
+                                   QStringLiteral("qishui"),
+                                   QStringLiteral("kuwo"),
+                                   QStringLiteral("petitlyrics"),
+                                   QStringLiteral("deezer")};
     return order;
 }
 

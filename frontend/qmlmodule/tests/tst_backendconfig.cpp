@@ -262,10 +262,7 @@ private Q_SLOTS:
         settings.sync();
         {
             auto config = shellConfig(QStringLiteral("exit 0"));
-            QCOMPARE(config.providerOrder(),
-                     QStringList({QStringLiteral("mpris"), QStringLiteral("local"),
-                                  QStringLiteral("netease"), QStringLiteral("amll"),
-                                  QStringLiteral("qq")}));
+            QCOMPARE(config.providerOrder(), PlasmaLyrics::Config::builtInProviderOrder());
             config.setProviderOrder({QStringLiteral("amll"), QStringLiteral("unknown"),
                                      QStringLiteral("local"), QStringLiteral("netease")});
             config.setEnabledProviders({QStringLiteral("local"), QStringLiteral("amll"),
@@ -283,7 +280,10 @@ private Q_SLOTS:
             QCOMPARE(restored.providerOrder(),
                      QStringList({QStringLiteral("mpris"), QStringLiteral("amll"),
                                   QStringLiteral("unknown"), QStringLiteral("local"),
-                                  QStringLiteral("netease"), QStringLiteral("qq")}));
+                                  QStringLiteral("netease"), QStringLiteral("qq"),
+                                  QStringLiteral("kugou"), QStringLiteral("qishui"),
+                                  QStringLiteral("kuwo"), QStringLiteral("petitlyrics"),
+                                  QStringLiteral("deezer")}));
             QCOMPARE(restored.enabledProviders(),
                      QStringList({QStringLiteral("local"), QStringLiteral("amll"),
                                   QStringLiteral("unknown")}));
@@ -742,9 +742,10 @@ private Q_SLOTS:
             << QStringLiteral("9000")
             << Mutator([](BackendConfig &c) { c.setNetworkTimeoutMs(9000); });
 
+        const QString defaultOrderJoined = PlasmaLyrics::Config::builtInProviderOrder().join(QLatin1Char(','));
         QTest::newRow("providers/order")
             << QStringLiteral("providers/order")
-            << QStringLiteral("mpris,local,netease,amll,qq")
+            << defaultOrderJoined
             << QStringLiteral("amll,mpris,local,netease,qq")
             << Mutator([](BackendConfig &c) {
                    c.setProviderOrder({QStringLiteral("amll"), QStringLiteral("mpris"),
@@ -754,7 +755,7 @@ private Q_SLOTS:
 
         QTest::newRow("providers/enabled")
             << QStringLiteral("providers/enabled")
-            << QStringLiteral("mpris,local,netease,amll,qq")
+            << defaultOrderJoined
             << QStringLiteral("local,amll")
             << Mutator([](BackendConfig &c) {
                    c.setEnabledProviders({QStringLiteral("local"), QStringLiteral("amll")});
@@ -1083,7 +1084,8 @@ private Q_SLOTS:
     {
         auto config = shellConfig(QStringLiteral("exit 0"));
         QVERIFY(config.providerDiscoveryFallback());
-        QCOMPARE(config.providerEntries().size(), 5);
+        QCOMPARE(config.providerEntries().size(),
+                 PlasmaLyrics::Config::builtInProviderOrder().size());
     }
 
     void reordersVisibleProvidersWithoutDroppingUnknownOnes()
