@@ -20,6 +20,7 @@ Kirigami.ScrollablePage {
         ? backend.proxyUrlError(backend.proxyUrl) : ""
     function saveConfig() { page.saveFailed = !backend.save(); }
     function providerName(provider) {
+        if (provider === "mpris") return i18n("Player (MPRIS)");
         if (provider === "local") return i18n("Local files");
         if (provider === "netease") return i18n("NetEase");
         if (provider === "amll") return i18n("AMLL");

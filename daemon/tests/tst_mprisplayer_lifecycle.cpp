@@ -56,6 +56,15 @@ public:
     void setPosition(qlonglong position) { m_position = position; }
     void setRate(double rate) { m_rate = rate; }
     void setUrl(const QString &url) { m_metadata.insert(QStringLiteral("xesam:url"), url); }
+    void setLyrics(const QString &asText, const QString &structured)
+    {
+        m_metadata.insert(QStringLiteral("xesam:asText"), asText);
+        if (structured.isEmpty()) {
+            m_metadata.remove(QStringLiteral("yunting:lyrics"));
+        } else {
+            m_metadata.insert(QStringLiteral("yunting:lyrics"), structured);
+        }
+    }
 
 private:
     qlonglong m_position = 12000000;
@@ -95,6 +104,20 @@ public:
 
     void setPosition(qlonglong position) { m_player->setPosition(position); }
     void setUrl(const QString &url) { m_player->setUrl(url); }
+
+    bool announceLyrics(const QString &asText, const QString &structured)
+    {
+        m_player->setLyrics(asText, structured);
+        QDBusMessage signal = QDBusMessage::createSignal(
+            QString::fromLatin1(fakePath),
+            QStringLiteral("org.freedesktop.DBus.Properties"),
+            QStringLiteral("PropertiesChanged"));
+        signal << QString::fromLatin1(playerInterface)
+               << QVariant::fromValue(QVariantMap{
+                      {QStringLiteral("Metadata"), QVariant::fromValue(m_player->metadata())}})
+               << QStringList{};
+        return QDBusConnection::sessionBus().send(signal);
+    }
 
     bool announceRate(double rate)
     {
@@ -492,6 +515,25 @@ private Q_SLOTS:
         now = 2100000000;
         player.pollPosition();
         QCOMPARE(rounds.size(), 1);
+    }
+
+    void lyricsUpdateOnSameFingerprintEmitsLyricsChanged()
+    {
+        FakePlayer fake;
+        QVERIFY(fake.announce());
+        MprisPlayer player(QString::fromLatin1(fakeService));
+        QSignalSpy lyricsSpy(&player, &MprisPlayer::lyricsChanged);
+        QSignalSpy changedSpy(&player, &MprisPlayer::changed);
+
+        const QString json = QStringLiteral(
+            R"({"version":1,"songId":7,"hasWords":true,"lines":[{"startMs":1000,"endMs":2000,"text":"Hi","words":[{"startMs":1000,"endMs":2000,"text":"Hi"}]}]})");
+        QVERIFY(fake.announceLyrics(QStringLiteral("[00:01.00]Hi\n"), json));
+        QTRY_COMPARE(lyricsSpy.size(), 1);
+        QCOMPARE(player.state().structuredLyrics, json);
+        QCOMPARE(player.state().asText, QStringLiteral("[00:01.00]Hi\n"));
+        // Track fingerprint stayed identical, so metadataChanged must remain false.
+        QCOMPARE(changedSpy.size(), 1);
+        QCOMPARE(changedSpy.first().at(0).toBool(), false);
     }
 };
 

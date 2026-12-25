@@ -15,8 +15,10 @@ struct MprisState {
     QString album;
     qint64 lengthUs = 0;
     QString trackId;
-    QString url;       // Standard xesam:url.
-    QString mediaSrc;  // KDE-private kde:mediaSrc.
+    QString url;               // Standard xesam:url.
+    QString mediaSrc;          // KDE-private kde:mediaSrc.
+    QString asText;            // Standard xesam:asText (LRC / Enhanced LRC).
+    QString structuredLyrics;  // Structured JSON lyrics (e.g. yunting:lyrics).
     QString fingerprint;
     QString platform;   // 由 MprisPolicy::platformFor 填充，未知为空
     QString playbackStatus = QStringLiteral("Stopped");

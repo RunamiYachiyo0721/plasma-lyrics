@@ -26,6 +26,7 @@ public:
 
 Q_SIGNALS:
     void changed(bool metadataChanged, bool anchorChanged, bool becamePlaying);
+    void lyricsChanged();
     void playbackRoundStarted();
 
 private Q_SLOTS:

@@ -914,6 +914,8 @@ private Q_SLOTS:
     {
         LyricSource source([] { return 1000000000LL; });
 
+        QCOMPARE(source.providerDisplayName(QStringLiteral("mpris")),
+                 QStringLiteral("Player (MPRIS)"));
         QCOMPARE(source.providerDisplayName(QStringLiteral("waylyrics")),
                  QStringLiteral("Waylyrics import"));
         QCOMPARE(source.providerDisplayName(QStringLiteral("amll")),

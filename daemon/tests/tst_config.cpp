@@ -69,8 +69,9 @@ private Q_SLOTS:
         settings.setValue(QStringLiteral("providers/order"), QStringList{});
         settings.sync();
         QCOMPARE(Config().providerOrder(),
-                 QStringList({QStringLiteral("local"), QStringLiteral("netease"),
-                              QStringLiteral("amll"), QStringLiteral("qq")}));
+                 QStringList({QStringLiteral("mpris"), QStringLiteral("local"),
+                              QStringLiteral("netease"), QStringLiteral("amll"),
+                              QStringLiteral("qq")}));
     }
 
     void oldOrderIsUpgradedWithLocalFirst()
@@ -81,8 +82,8 @@ private Q_SLOTS:
                           QStringList({QStringLiteral("netease"), QStringLiteral("amll")}));
         settings.sync();
         QCOMPARE(Config().providerOrder(),
-                 QStringList({QStringLiteral("local"), QStringLiteral("netease"),
-                              QStringLiteral("amll")}));
+                 QStringList({QStringLiteral("mpris"), QStringLiteral("local"),
+                              QStringLiteral("netease"), QStringLiteral("amll")}));
     }
 
     void enabledSetFiltersOnlyTheActiveChainWithoutChangingOrder()
@@ -96,8 +97,8 @@ private Q_SLOTS:
         settings.sync();
         const Config config;
         QCOMPARE(config.providerOrder(),
-                 QStringList({QStringLiteral("local"), QStringLiteral("netease"),
-                              QStringLiteral("amll")}));
+                 QStringList({QStringLiteral("mpris"), QStringLiteral("local"),
+                              QStringLiteral("netease"), QStringLiteral("amll")}));
         QCOMPARE(config.enabledProviderOrder(), QStringList({QStringLiteral("amll")}));
     }
 
@@ -112,11 +113,12 @@ private Q_SLOTS:
         settings.sync();
         const Config config;
         QCOMPARE(config.providerOrder(),
-                 QStringList({QStringLiteral("local"), QStringLiteral("netease"),
-                              QStringLiteral("amll")}));
+                 QStringList({QStringLiteral("mpris"), QStringLiteral("local"),
+                              QStringLiteral("netease"), QStringLiteral("amll")}));
         QCOMPARE(config.enabledProviderOrder(),
-                 QStringList({QStringLiteral("local"), QStringLiteral("netease"),
-                              QStringLiteral("amll"), QStringLiteral("qq")}));
+                 QStringList({QStringLiteral("mpris"), QStringLiteral("local"),
+                              QStringLiteral("netease"), QStringLiteral("amll"),
+                              QStringLiteral("qq")}));
     }
 
     // qa-a-2: the test above writes `providers/enabled` empty through
@@ -137,10 +139,10 @@ private Q_SLOTS:
         // test) apart from a mutated "treat present-blank as absent ->
         // enabled = order" (the branch KeepPresentAsBlank exists to
         // avoid): both would return the same list.
-        const QStringList customOrder{QStringLiteral("amll"), QStringLiteral("local"),
-                                      QStringLiteral("netease")};
+        const QStringList customOrder{QStringLiteral("mpris"), QStringLiteral("amll"),
+                                      QStringLiteral("local"), QStringLiteral("netease")};
         writeRawSettingsFileContents(
-            QByteArrayLiteral("[providers]\norder=amll, local, netease\nenabled=\n"));
+            QByteArrayLiteral("[providers]\norder=mpris, amll, local, netease\nenabled=\n"));
         const Config config;
         QCOMPARE(config.providerOrder(), customOrder);
         const QStringList enabled = config.enabledProviderOrder();
@@ -159,16 +161,16 @@ private Q_SLOTS:
         QSettings settings(QSettings::IniFormat, QSettings::UserScope,
                            QStringLiteral("plasma-lyrics"), QStringLiteral("plasma-lyricsd"));
         settings.setValue(QStringLiteral("providers/order"),
-                          QStringList({QStringLiteral("amll"), QStringLiteral("local"),
-                                       QStringLiteral("netease")}));
+                          QStringList({QStringLiteral("amll"), QStringLiteral("mpris"),
+                                       QStringLiteral("local"), QStringLiteral("netease")}));
         settings.setValue(QStringLiteral("providers/enabled"),
                           QStringList({QStringLiteral("local"), QStringLiteral("netease")}));
         settings.sync();
 
         const Config config;
         QCOMPARE(config.providerOrder(),
-                 QStringList({QStringLiteral("amll"), QStringLiteral("local"),
-                              QStringLiteral("netease")}));
+                 QStringList({QStringLiteral("amll"), QStringLiteral("mpris"),
+                              QStringLiteral("local"), QStringLiteral("netease")}));
         QCOMPARE(config.enabledProviderOrder(),
                  QStringList({QStringLiteral("local"), QStringLiteral("netease")}));
     }

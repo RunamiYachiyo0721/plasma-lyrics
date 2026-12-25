@@ -114,6 +114,16 @@ QList<Provider *> Resolver::searchChain(const QString &preferred) const
     return result;
 }
 
+bool Resolver::isLiveProvider(const QString &providerId) const
+{
+    for (const auto *provider : m_providers) {
+        if (provider && provider->id() == providerId) {
+            return provider->isLiveSource();
+        }
+    }
+    return false;
+}
+
 std::optional<LyricDocument> Resolver::overridden(quint64 generation, const TrackRef &ref) const
 {
     int droppedLines = 0;
@@ -332,22 +342,24 @@ void Resolver::resolve(const MprisState &state, ResolveOptions options)
                     return;
                 }
             }
-            if (const auto cached = m_store.lyric(*preferredMapped)) {
-                auto display = forDisplay(*cached, *preferredMapped);
-                qCDebug(lcResolver).noquote() << QStringLiteral("#%1 cache hit: %2/%3 lines=%4")
-                    .arg(request->generation).arg(preferredMapped->provider, preferredMapped->trackId)
-                    .arg(display.lines.size());
-                if (!display.lines.isEmpty()) {
-                    mapFingerprint(request->generation, state.fingerprint, *preferredMapped);
-                    finishTerminal(request, resolvedLyric(request, QStringLiteral("ok"),
-                                                          *preferredMapped, std::move(display)),
-                                  QStringLiteral("cache"));
-                    return;
+            if (!isLiveProvider(preferredMapped->provider)) {
+                if (const auto cached = m_store.lyric(*preferredMapped)) {
+                    auto display = forDisplay(*cached, *preferredMapped);
+                    qCDebug(lcResolver).noquote() << QStringLiteral("#%1 cache hit: %2/%3 lines=%4")
+                        .arg(request->generation).arg(preferredMapped->provider, preferredMapped->trackId)
+                        .arg(display.lines.size());
+                    if (!display.lines.isEmpty()) {
+                        mapFingerprint(request->generation, state.fingerprint, *preferredMapped);
+                        finishTerminal(request, resolvedLyric(request, QStringLiteral("ok"),
+                                                              *preferredMapped, std::move(display)),
+                                      QStringLiteral("cache"));
+                        return;
+                    }
                 }
             }
         }
     }
-    if (!request->force) {
+    if (!request->force && !request->keepExisting) {
         if (const auto mapped = m_store.refForFingerprint(state.fingerprint)) {
             bool publishedExisting = false;
             if (const auto override = overridden(request->generation, *mapped)) {
@@ -367,11 +379,15 @@ void Resolver::resolve(const MprisState &state, ResolveOptions options)
                     request->retainedRef = *mapped;
                     request->retainedLines = override->lines.size();
                     logRetainedStart(request, *mapped, request->retainedLines);
-                    finish(request, resolvedLyric(request, resultState, *mapped, *override));
+                    if (!request->providers.isEmpty() && request->providers.first()->isLiveSource()) {
+                        request->existing = resolvedLyric(request, resultState, *mapped, *override);
+                    } else {
+                        finish(request, resolvedLyric(request, resultState, *mapped, *override));
+                    }
                     publishedExisting = true;
                 }
             }
-            if (!publishedExisting) {
+            if (!publishedExisting && !isLiveProvider(mapped->provider)) {
                 if (const auto cached = m_store.lyric(*mapped)) {
                     auto display = forDisplay(*cached, *mapped);
                     const QString resultState = display.lines.isEmpty()
@@ -390,7 +406,11 @@ void Resolver::resolve(const MprisState &state, ResolveOptions options)
                         request->retainedRef = *mapped;
                         request->retainedLines = display.lines.size();
                         logRetainedStart(request, *mapped, request->retainedLines);
-                        finish(request, resolvedLyric(request, resultState, *mapped, display));
+                        if (!request->providers.isEmpty() && request->providers.first()->isLiveSource()) {
+                            request->existing = resolvedLyric(request, resultState, *mapped, display);
+                        } else {
+                            finish(request, resolvedLyric(request, resultState, *mapped, display));
+                        }
                         publishedExisting = true;
                     }
                 }
@@ -422,7 +442,11 @@ void Resolver::resolve(const MprisState &state, ResolveOptions options)
                     request->retainedRef = legacy;
                     request->retainedLines = display.lines.size();
                     logRetainedStart(request, legacy, request->retainedLines);
-                    finish(request, resolvedLyric(request, resultState, legacy, display));
+                    if (!request->providers.isEmpty() && request->providers.first()->isLiveSource()) {
+                        request->existing = resolvedLyric(request, resultState, legacy, display);
+                    } else {
+                        finish(request, resolvedLyric(request, resultState, legacy, display));
+                    }
                 }
                 break;
             }
@@ -449,7 +473,8 @@ void Resolver::resolve(const MprisState &state, ResolveOptions options)
     // xesam:url. This affects sidecar discovery only; track identity continues
     // to use the untouched MprisState and MprisPolicy fingerprint.
     request->query = {state.title, state.artists, state.album, state.lengthUs / 1000,
-                      {}, localMediaSource(state.mediaSrc, state.url)};
+                      {}, localMediaSource(state.mediaSrc, state.url),
+                      state.service, state.structuredLyrics, state.asText};
     continueWithProvider(request);
 }
 
@@ -576,17 +601,19 @@ void Resolver::continueWithProvider(const std::shared_ptr<Request> &request)
                 return;
             }
         }
-        if (const auto mapped = m_store.refForProvider(request->state.fingerprint, provider->id())) {
-            if (const auto cached = m_store.lyric(*mapped)) {
-                auto display = forDisplay(*cached, *mapped);
-                if (!display.lines.isEmpty()) {
-                    mapFingerprint(request->generation, request->state.fingerprint, *mapped);
-                    qCDebug(lcResolver).noquote() << QStringLiteral("#%1 cache hit: %2/%3 lines=%4")
-                        .arg(request->generation).arg(mapped->provider, mapped->trackId)
-                        .arg(display.lines.size());
-                    finishTerminal(request, resolvedLyric(request, QStringLiteral("ok"), *mapped,
-                                                          std::move(display)), QStringLiteral("cache"));
-                    return;
+        if (!provider->isLiveSource()) {
+            if (const auto mapped = m_store.refForProvider(request->state.fingerprint, provider->id())) {
+                if (const auto cached = m_store.lyric(*mapped)) {
+                    auto display = forDisplay(*cached, *mapped);
+                    if (!display.lines.isEmpty()) {
+                        mapFingerprint(request->generation, request->state.fingerprint, *mapped);
+                        qCDebug(lcResolver).noquote() << QStringLiteral("#%1 cache hit: %2/%3 lines=%4")
+                            .arg(request->generation).arg(mapped->provider, mapped->trackId)
+                            .arg(display.lines.size());
+                        finishTerminal(request, resolvedLyric(request, QStringLiteral("ok"), *mapped,
+                                                              std::move(display)), QStringLiteral("cache"));
+                        return;
+                    }
                 }
             }
         }
@@ -663,6 +690,17 @@ void Resolver::continueWithProvider(const std::shared_ptr<Request> &request)
                 .arg(chosen->candidate.trackId, QString::number(chosen->score.total, 'f', 3))
                 .arg(searchElapsed);
         const TrackRef ref{provider->id(), chosen->candidate.trackId, chosen->score.total};
+        if (provider->isLiveSource()) {
+            if (const auto override = self->overridden(request->generation, ref)) {
+                if (!override->lines.isEmpty()) {
+                    self->clearProviderMiss(request->generation, request->state.fingerprint, ref.provider);
+                    self->finishTerminal(request,
+                                         self->resolvedLyric(request, QStringLiteral("ok"), ref, *override),
+                                         QStringLiteral("override"));
+                    return;
+                }
+            }
+        }
         const QString contentId = chosen->candidate.contentId.isEmpty()
             ? chosen->candidate.trackId : chosen->candidate.contentId;
         const bool cacheableMiss = result.cacheableMiss;
@@ -725,11 +763,13 @@ void Resolver::continueWithProvider(const std::shared_ptr<Request> &request)
                 self->continueWithProvider(request);
                 return;
             }
-            if (!self->m_store.putLyric(ref, *result.document)) {
-                qCWarning(lcResolver).noquote() << QStringLiteral("#%1 cache put failed: %2/%3")
-                                            .arg(request->generation).arg(ref.provider, ref.trackId);
+            if (!provider->isLiveSource()) {
+                if (!self->m_store.putLyric(ref, *result.document)) {
+                    qCWarning(lcResolver).noquote() << QStringLiteral("#%1 cache put failed: %2/%3")
+                                                .arg(request->generation).arg(ref.provider, ref.trackId);
+                }
+                self->mapFingerprint(request->generation, request->state.fingerprint, ref);
             }
-            self->mapFingerprint(request->generation, request->state.fingerprint, ref);
             self->clearProviderMiss(request->generation, request->state.fingerprint, ref.provider);
             qCDebug(lcResolver).noquote() << QStringLiteral("#%1 after filterLeadingCredits: lines=%2")
                                      .arg(request->generation).arg(finalDocument.lines.size());

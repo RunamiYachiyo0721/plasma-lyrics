@@ -496,6 +496,15 @@ PlasmoidItem {
             onTriggered: lyricSource.clearPreferredProvider()
         },
         PlasmaCore.Action {
+            text: i18n("Prefer player (MPRIS) for this song")
+            icon.name: "media-playback-start"
+            checkable: true
+            checked: lyricSource.preferredProvider === "mpris"
+            visible: lyricSource.availableProviders.indexOf("mpris") >= 0
+            enabled: lyricSource.canControlProvider
+            onTriggered: lyricSource.setPreferredProvider("mpris")
+        },
+        PlasmaCore.Action {
             text: i18n("Prefer local files for this song")
             icon.name: "folder-music-symbolic"
             checkable: true

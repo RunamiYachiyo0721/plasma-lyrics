@@ -5,6 +5,8 @@ target_link_libraries(plasma_lyrics_providers PUBLIC plasma_lyrics_core Qt6::Cor
 target_sources(plasma_lyrics_providers PRIVATE
     local/localprovider.cpp
     local/localprovider.h
+    mpris/mprisprovider.cpp
+    mpris/mprisprovider.h
     logging.cpp
     logging.h
 )
@@ -46,6 +48,12 @@ if(BUILD_TESTING)
     target_compile_options(tst_localprovider PRIVATE -Wno-missing-field-initializers)
     add_test(NAME tst_localprovider COMMAND tst_localprovider)
     set_tests_properties(tst_localprovider PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8")
+
+    add_executable(tst_mprisprovider tests/tst_mprisprovider.cpp)
+    target_link_libraries(tst_mprisprovider PRIVATE plasma_lyrics_providers Qt6::Test)
+    target_compile_options(tst_mprisprovider PRIVATE -Wno-missing-field-initializers)
+    add_test(NAME tst_mprisprovider COMMAND tst_mprisprovider)
+    set_tests_properties(tst_mprisprovider PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8")
 
     add_executable(tst_amllprovider tests/tst_amllprovider.cpp)
     target_link_libraries(tst_amllprovider PRIVATE plasma_lyrics_providers Qt6::Test)

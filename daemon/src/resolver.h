@@ -50,6 +50,7 @@ Q_SIGNALS:
 
 private:
     struct Request;
+    bool isLiveProvider(const QString &providerId) const;
     std::optional<LyricDocument> overridden(quint64 generation, const TrackRef &ref) const;
     LyricDocument forDisplay(LyricDocument document, const TrackRef &ref) const;
     ResolvedLyric resolvedLyric(const std::shared_ptr<Request> &request,

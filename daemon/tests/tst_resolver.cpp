@@ -3,6 +3,7 @@
 #include "core/log/logformat.h"
 #include "core/store/lyricstore.h"
 #include "providers/local/localprovider.h"
+#include "providers/mpris/mprisprovider.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -2250,6 +2251,66 @@ private Q_SLOTS:
         }
         provider.complete(QStringLiteral("gone"));
         QVERIFY(!store.refForFingerprint(QStringLiteral("mediaSrc:gone")).has_value());
+    }
+
+    void liveMprisProviderRefreshesWithoutServingStaleCacheAndUpgradesFallback()
+    {
+        QTemporaryDir directory;
+        LyricStore store(directory.filePath(QStringLiteral("lyrics.db")));
+        QVERIFY(store.open());
+        MprisProvider mpris;
+        TestProvider netease(QStringLiteral("netease"));
+        Resolver resolver(store, {&mpris, &netease});
+
+        MprisState state;
+        state.music = true;
+        state.service = QStringLiteral("org.mpris.MediaPlayer2.yunting");
+        state.fingerprint = QStringLiteral("yunting:live-upgrade");
+        state.title = QStringLiteral("Live Song");
+        state.artists = {QStringLiteral("Artist")};
+        state.lengthUs = 180000000;
+
+        QList<ResolvedLyric> emissions;
+        connect(&resolver, &Resolver::resolved, this,
+                [&](const QString &, const ResolvedLyric &lyric) { emissions.append(lyric); });
+
+        // 1. Track starts before Yunting delivers MPRIS lyrics -> falls back to netease.
+        resolver.resolve(state, QStringLiteral("track-changed"));
+        QCOMPARE(emissions.size(), 1);
+        QCOMPARE(emissions.last().state, QStringLiteral("ok"));
+        QCOMPARE(emissions.last().ref->provider, QStringLiteral("netease"));
+        QVERIFY(emissions.last().temporaryFallback);
+
+        // 2. Yunting publishes word-by-word lyrics on the same fingerprint -> mpris wins immediately.
+        state.structuredLyrics = QStringLiteral(
+            R"({"version":1,"songId":42,"hasWords":true,"lines":[)"
+            R"({"startMs":1000,"endMs":2500,"text":"First","words":[)"
+            R"({"startMs":1000,"endMs":2500,"text":"First"}]}]})");
+        resolver.resolve(state, {.force = false,
+                                 .preferCache = false,
+                                 .existing = emissions.last(),
+                                 .trigger = QStringLiteral("mpris-lyrics")});
+        QCOMPARE(emissions.size(), 2);
+        QCOMPARE(emissions.last().ref->provider, QStringLiteral("mpris"));
+        QCOMPARE(emissions.last().ref->trackId, QStringLiteral("yunting:42"));
+        QVERIFY(emissions.last().document.hasWords);
+        QCOMPARE(emissions.last().document.lines.first().text, QStringLiteral("First"));
+        QVERIFY(!emissions.last().temporaryFallback);
+
+        // 3. Yunting updates lyrics (e.g. switched source or offset) -> fresh live payload is used,
+        //    never a stale SQLite cache row.
+        state.structuredLyrics = QStringLiteral(
+            R"({"version":1,"songId":42,"hasWords":true,"lines":[)"
+            R"({"startMs":1500,"endMs":3000,"text":"Updated","words":[)"
+            R"({"startMs":1500,"endMs":3000,"text":"Updated"}]}]})");
+        resolver.resolve(state, {.force = false,
+                                 .preferCache = false,
+                                 .existing = emissions.last(),
+                                 .trigger = QStringLiteral("mpris-lyrics")});
+        QCOMPARE(emissions.size(), 3);
+        QCOMPARE(emissions.last().ref->provider, QStringLiteral("mpris"));
+        QCOMPARE(emissions.last().document.lines.first().text, QStringLiteral("Updated"));
+        QCOMPARE(emissions.last().document.lines.first().startMs, 1500);
     }
 };
 

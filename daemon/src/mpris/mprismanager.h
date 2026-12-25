@@ -20,6 +20,7 @@ public:
 
 Q_SIGNALS:
     void activeStateChanged(bool trackChanged);
+    void activeLyricsChanged();
     void playbackRoundStarted();
 
 private Q_SLOTS:

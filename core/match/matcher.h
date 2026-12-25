@@ -18,6 +18,11 @@ struct TrackQuery {
     // Used only by local providers for an audio-file sidecar. Network
     // providers deliberately ignore it.
     QString mediaSrc;
+    // Used only by the MPRIS provider for lyrics embedded in MPRIS metadata.
+    // Other providers deliberately ignore them.
+    QString mprisService;
+    QString mprisStructuredLyrics;
+    QString mprisAsText;
 };
 
 struct Candidate {

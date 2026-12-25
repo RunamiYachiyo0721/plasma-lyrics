@@ -10,6 +10,7 @@
 #include "core/store/lyricstore.h"
 #include "daemon/src/mpris/mprismanager.h"
 #include "providers/local/localprovider.h"
+#include "providers/mpris/mprisprovider.h"
 #include "providers/amll/amllprovider.h"
 #include "providers/netease/neteaseprovider.h"
 #include "providers/qq/qqprovider.h"
@@ -385,7 +386,8 @@ int main(int argc, char **argv)
                       config.amllTimeoutMs(), {}, config.amllIndexMaxAgeSeconds());
     QqProvider qq(config.qqSearchBaseUrl(), config.qqLyricBaseUrl(), config.qqTimeoutMs());
     LocalProvider local(config.localLyricsDirectory());
-    QStringList supportedProviders{local.id()};
+    MprisProvider mpris;
+    QStringList supportedProviders{mpris.id(), local.id()};
     supportedProviders.append(netease.id());
     supportedProviders.append(amll.id());
     supportedProviders.append(qq.id());
@@ -393,12 +395,15 @@ int main(int argc, char **argv)
     QStringList enabledProviderOrder = config.enabledProviderOrder();
     if (proxyBlocksNetworkProviders) {
         // Equivalent to the user having left netease/amll/qq unchecked in
-        // providers/enabled: the local provider is never affected.
+        // providers/enabled: the mpris and local providers are never affected.
         enabledProviderOrder.removeAll(QStringLiteral("netease"));
         enabledProviderOrder.removeAll(QStringLiteral("amll"));
         enabledProviderOrder.removeAll(QStringLiteral("qq"));
     }
     for (const auto &providerId : enabledProviderOrder) {
+        if (providerId == QStringLiteral("mpris") && mpris.isConfigured()) {
+            providers.append(&mpris);
+        }
         if (providerId == QStringLiteral("local") && local.isConfigured()) {
             providers.append(&local);
         }
@@ -435,6 +440,9 @@ int main(int argc, char **argv)
             if (providers.isEmpty()) {
                 QStringList available;
                 for (const auto &providerId : enabledProviderOrder) {
+                    if (providerId == QStringLiteral("mpris") && mpris.isConfigured()) {
+                        available.append(providerId);
+                    }
                     if (providerId == QStringLiteral("local") && local.isConfigured()) {
                         available.append(providerId);
                     }
@@ -673,6 +681,40 @@ int main(int argc, char **argv)
         publish(state, resolved);
     });
     QObject::connect(&manager, &MprisManager::activeStateChanged, &application, update);
+    QObject::connect(&manager, &MprisManager::activeLyricsChanged, &application, [&] {
+        const auto state = manager.activeState();
+        if (!state || !state->music || state->fingerprint != fingerprint) {
+            return;
+        }
+        const auto available = resolver.availableProviders();
+        if (!available.contains(QStringLiteral("mpris"))) {
+            return;
+        }
+        const QString manualPref = store.preferredProvider(fingerprint).value_or(QString());
+        QStringList effectiveOrder = available;
+        if (!manualPref.isEmpty() && effectiveOrder.removeAll(manualPref) > 0) {
+            effectiveOrder.prepend(manualPref);
+        }
+        const qsizetype mprisIndex = effectiveOrder.indexOf(QStringLiteral("mpris"));
+        if (mprisIndex < 0) {
+            return;
+        }
+        if (resolved.state == QStringLiteral("ok") && resolved.ref) {
+            const qsizetype currentIndex = effectiveOrder.indexOf(resolved.ref->provider);
+            if (currentIndex >= 0 && currentIndex < mprisIndex) {
+                return;
+            }
+        }
+        std::optional<ResolvedLyric> existing;
+        if (resolved.state == QStringLiteral("ok") && resolved.ref
+            && !resolved.document.lines.isEmpty()) {
+            existing = resolved;
+        }
+        resolver.resolve(*state, {.force = false,
+                                  .preferCache = false,
+                                  .existing = std::move(existing),
+                                  .trigger = QStringLiteral("mpris-lyrics")});
+    });
     QObject::connect(&manager, &MprisManager::playbackRoundStarted, &application, [&] {
         const auto state = manager.activeState();
         if (!state || !state->music || state->fingerprint != fingerprint) {

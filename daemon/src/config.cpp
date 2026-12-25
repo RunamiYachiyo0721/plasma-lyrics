@@ -11,10 +11,12 @@ namespace PlasmaLyrics {
 
 const QStringList &Config::builtInProviderOrder()
 {
-    // qq goes last: it is a full source, but the existing three keep their
-    // established precedence unless the user reorders them.
-    static const QStringList order{QStringLiteral("local"), QStringLiteral("netease"),
-                                   QStringLiteral("amll"), QStringLiteral("qq")};
+    // mpris goes first so players that publish their own synchronized lyrics
+    // (such as Yunting's word-by-word payload) are used directly without extra
+    // network lookups; qq stays last unless reordered by the user.
+    static const QStringList order{QStringLiteral("mpris"), QStringLiteral("local"),
+                                   QStringLiteral("netease"), QStringLiteral("amll"),
+                                   QStringLiteral("qq")};
     return order;
 }
 
@@ -149,14 +151,17 @@ QStringList Config::providerOrder() const
         qCWarning(lcDaemon) << "providers/order is empty; using the built-in provider order";
         configured = builtInProviderOrder();
     }
-    // Existing configurations predate the local provider. Put the new,
-    // failure-free source first once; the settings UI will persist the full
-    // four-source order on its next save.
+    // Existing configurations predate the local and mpris providers. Put the
+    // new, failure-free local/player sources first once; the settings UI will
+    // persist the full order on its next save.
     bool hasLocal = false;
+    bool hasMpris = false;
     for (const auto &provider : configured) {
         hasLocal |= provider.trimmed().compare(QStringLiteral("local"), Qt::CaseInsensitive) == 0;
+        hasMpris |= provider.trimmed().compare(QStringLiteral("mpris"), Qt::CaseInsensitive) == 0;
     }
     if (!hasLocal) configured.prepend(QStringLiteral("local"));
+    if (!hasMpris) configured.prepend(QStringLiteral("mpris"));
     for (const auto &provider : configured) {
         const QString id = provider.trimmed().toCaseFolded();
         if (!id.isEmpty() && !result.contains(id)) {

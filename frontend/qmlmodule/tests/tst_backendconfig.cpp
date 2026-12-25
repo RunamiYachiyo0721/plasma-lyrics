@@ -263,8 +263,9 @@ private Q_SLOTS:
         {
             auto config = shellConfig(QStringLiteral("exit 0"));
             QCOMPARE(config.providerOrder(),
-                     QStringList({QStringLiteral("local"), QStringLiteral("netease"),
-                                  QStringLiteral("amll"), QStringLiteral("qq")}));
+                     QStringList({QStringLiteral("mpris"), QStringLiteral("local"),
+                                  QStringLiteral("netease"), QStringLiteral("amll"),
+                                  QStringLiteral("qq")}));
             config.setProviderOrder({QStringLiteral("amll"), QStringLiteral("unknown"),
                                      QStringLiteral("local"), QStringLiteral("netease")});
             config.setEnabledProviders({QStringLiteral("local"), QStringLiteral("amll"),
@@ -280,9 +281,9 @@ private Q_SLOTS:
         {
             auto restored = shellConfig(QStringLiteral("exit 0"));
             QCOMPARE(restored.providerOrder(),
-                     QStringList({QStringLiteral("amll"), QStringLiteral("unknown"),
-                                  QStringLiteral("local"), QStringLiteral("netease"),
-                                  QStringLiteral("qq")}));
+                     QStringList({QStringLiteral("mpris"), QStringLiteral("amll"),
+                                  QStringLiteral("unknown"), QStringLiteral("local"),
+                                  QStringLiteral("netease"), QStringLiteral("qq")}));
             QCOMPARE(restored.enabledProviders(),
                      QStringList({QStringLiteral("local"), QStringLiteral("amll"),
                                   QStringLiteral("unknown")}));
@@ -384,8 +385,8 @@ private Q_SLOTS:
 
     void emptyEnabledProvidersWritesNoInvalidLiteralAndDaemonStillFallsBackToBuiltIn()
     {
-        const QStringList customOrder{QStringLiteral("amll"), QStringLiteral("local"),
-                                      QStringLiteral("netease")};
+        const QStringList customOrder{QStringLiteral("mpris"), QStringLiteral("amll"),
+                                      QStringLiteral("local"), QStringLiteral("netease")};
         {
             auto config = shellConfig(QStringLiteral("exit 0"));
             config.setProviderOrder(customOrder);
@@ -743,16 +744,17 @@ private Q_SLOTS:
 
         QTest::newRow("providers/order")
             << QStringLiteral("providers/order")
-            << QStringLiteral("local,netease,amll,qq")
-            << QStringLiteral("amll,local,netease,qq")
+            << QStringLiteral("mpris,local,netease,amll,qq")
+            << QStringLiteral("amll,mpris,local,netease,qq")
             << Mutator([](BackendConfig &c) {
-                   c.setProviderOrder({QStringLiteral("amll"), QStringLiteral("local"),
-                                       QStringLiteral("netease"), QStringLiteral("qq")});
+                   c.setProviderOrder({QStringLiteral("amll"), QStringLiteral("mpris"),
+                                       QStringLiteral("local"), QStringLiteral("netease"),
+                                       QStringLiteral("qq")});
                });
 
         QTest::newRow("providers/enabled")
             << QStringLiteral("providers/enabled")
-            << QStringLiteral("local,netease,amll,qq")
+            << QStringLiteral("mpris,local,netease,amll,qq")
             << QStringLiteral("local,amll")
             << Mutator([](BackendConfig &c) {
                    c.setEnabledProviders({QStringLiteral("local"), QStringLiteral("amll")});
@@ -1081,7 +1083,7 @@ private Q_SLOTS:
     {
         auto config = shellConfig(QStringLiteral("exit 0"));
         QVERIFY(config.providerDiscoveryFallback());
-        QCOMPARE(config.providerEntries().size(), 4);
+        QCOMPARE(config.providerEntries().size(), 5);
     }
 
     void reordersVisibleProvidersWithoutDroppingUnknownOnes()

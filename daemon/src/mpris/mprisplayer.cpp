@@ -103,6 +103,8 @@ void MprisPlayer::apply(const QVariantMap &properties, bool initial)
 {
     const QString oldFingerprint = m_state.fingerprint;
     const QString oldStatus = m_state.playbackStatus;
+    const QString oldAsText = m_state.asText;
+    const QString oldStructuredLyrics = m_state.structuredLyrics;
     const double oldRate = m_state.rate;
     const qint64 now = m_clock();
     const bool hasPosition = properties.contains(QStringLiteral("Position"));
@@ -156,10 +158,14 @@ void MprisPlayer::apply(const QVariantMap &properties, bool initial)
         m_state.trackId = unwrap(metadata.value(QStringLiteral("mpris:trackid"))).toString();
         m_state.url = unwrap(metadata.value(QStringLiteral("xesam:url"))).toString();
         m_state.mediaSrc = unwrap(metadata.value(QStringLiteral("kde:mediaSrc"))).toString();
+        m_state.asText = unwrap(metadata.value(QStringLiteral("xesam:asText"))).toString();
+        m_state.structuredLyrics = unwrap(metadata.value(QStringLiteral("yunting:lyrics"))).toString();
         m_state.kdePid = unwrap(metadata.value(QStringLiteral("kde:pid"))).toLongLong();
         m_state.fingerprint = MprisPolicy::fingerprint(m_state);
     }
     const bool metadataChanged = oldFingerprint != m_state.fingerprint;
+    const bool mprisLyricsChanged = hasMetadata
+        && (oldAsText != m_state.asText || oldStructuredLyrics != m_state.structuredLyrics);
     if (hasMetadata) {
         if (metadataChanged) {
             qCDebug(lcMpris).noquote() << QStringLiteral("metadata changed service=%1 from=%2 to=%3 title=%4")
@@ -206,6 +212,17 @@ void MprisPlayer::apply(const QVariantMap &properties, bool initial)
 
         if (!self) {
             return;
+        }
+        if (!metadataChanged && mprisLyricsChanged) {
+            qCDebug(lcMpris).noquote()
+                << QStringLiteral("mpris lyrics changed service=%1 structured=%2 asText=%3")
+                       .arg(m_state.service)
+                       .arg(m_state.structuredLyrics.size())
+                       .arg(m_state.asText.size());
+            Q_EMIT lyricsChanged();
+            if (!self) {
+                return;
+            }
         }
         if (playbackRound) {
             logPlaybackRound();

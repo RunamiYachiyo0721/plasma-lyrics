@@ -45,6 +45,10 @@ public:
     virtual QString id() const = 0;
     virtual bool isConfigured() const = 0;
     virtual bool supportsSearch() const { return true; }
+    // Live sources (such as MPRIS player metadata) answer directly from runtime
+    // state rather than a remote catalog or on-disk store. Resolver always queries
+    // them fresh instead of serving or persisting SQLite lyric cache rows.
+    virtual bool isLiveSource() const { return false; }
     virtual MatchPolicy matchPolicy() const { return MatchPolicy::Default; }
     // Included in provider-scoped negative-cache rows.  Changing a source
     // endpoint or index revision makes older misses inapplicable.

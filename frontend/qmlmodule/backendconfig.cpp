@@ -69,8 +69,8 @@ QStringList defaultProviders()
     // list is only the fallback shown when the service is not running to be
     // asked, and the two disagreeing would make a fresh configuration depend
     // on whether the service happened to be up when it was first opened.
-    return {QStringLiteral("local"), QStringLiteral("netease"), QStringLiteral("amll"),
-            QStringLiteral("qq")};
+    return {QStringLiteral("mpris"), QStringLiteral("local"), QStringLiteral("netease"),
+            QStringLiteral("amll"), QStringLiteral("qq")};
 }
 
 // Q24 / DESIGN.md decision 67: see core/config/stringlistsetting.h for why
@@ -342,6 +342,9 @@ void BackendConfig::load()
     if (m_providerOrder.isEmpty()) m_providerOrder = defaultProviders();
     if (!m_providerOrder.contains(QStringLiteral("local"), Qt::CaseInsensitive)) {
         m_providerOrder.prepend(QStringLiteral("local"));
+    }
+    if (!m_providerOrder.contains(QStringLiteral("mpris"), Qt::CaseInsensitive)) {
+        m_providerOrder.prepend(QStringLiteral("mpris"));
     }
     for (const auto &provider : m_availableProviders) {
         if (!m_providerOrder.contains(provider, Qt::CaseInsensitive)) {

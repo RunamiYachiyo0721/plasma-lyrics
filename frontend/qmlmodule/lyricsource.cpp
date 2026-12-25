@@ -156,6 +156,7 @@ bool LyricSource::hasTrackRef() const { return !m_provider.isEmpty() && !m_track
 QString LyricSource::providerDisplayName(const QString &provider) const
 {
     constexpr auto domain = "plasma_applet_io.github.swim233.plasma-lyrics";
+    if (provider == QStringLiteral("mpris")) return i18nd(domain, "Player (MPRIS)");
     if (provider == QStringLiteral("amll")) return i18nd(domain, "AMLL");
     if (provider == QStringLiteral("netease")) return i18nd(domain, "NetEase");
     if (provider == QStringLiteral("local")) return i18nd(domain, "Local files");

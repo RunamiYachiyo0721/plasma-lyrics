@@ -109,7 +109,11 @@ msgstr "当前歌词源：无"
 msgid "Lyrics source: Automatic"
 msgstr "歌词源：自动"
 
-#: frontend/plasmoid/package/contents/ui/main.qml:495
+#: frontend/plasmoid/package/contents/ui/main.qml:499
+msgid "Prefer player (MPRIS) for this song"
+msgstr "此歌曲首选播放器（MPRIS）"
+
+#: frontend/plasmoid/package/contents/ui/main.qml:508
 msgid "Prefer local files for this song"
 msgstr "此歌曲首选本地文件"
 
@@ -423,7 +427,12 @@ msgid "Track info colors"
 msgstr "曲目信息颜色"
 
 #: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:23
-#: frontend/qmlmodule/lyricsource.cpp:161
+#: frontend/qmlmodule/lyricsource.cpp:159
+msgid "Player (MPRIS)"
+msgstr "播放器（MPRIS）"
+
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:24
+#: frontend/qmlmodule/lyricsource.cpp:162
 msgid "Local files"
 msgstr "本地文件"
 
