@@ -54,11 +54,8 @@ Kirigami.ScrollablePage {
     property string cfg_panelTrackInfoStrokeColor
     property string cfg_panelTrackInfoOverflow
 
-    // DESIGN.md decision 76: the mode that picks one of the two sets, and
-    // the light copy of every key ThemePolicy.themedSuffixes("panel") lists;
-    // the keys above with those suffixes are the dark copies. One property
-    // per key, as for the dark set: the config dialog loads and saves only
-    // the cfg_ properties a page declares.
+    // DESIGN.md decision 76. One property per key, as for the dark set: the
+    // config dialog loads and saves only the cfg_ properties a page declares.
     property string cfg_panelThemeMode
     property string cfg_panelLightPlateMode
     property string cfg_panelLightSolidColor
@@ -117,7 +114,6 @@ Kirigami.ScrollablePage {
     // Whether the Plasma style is dark, as on the desktop page.
     property bool styleDark: PlasmaStyle.isDark()
 
-    // The set the tabs show and edit, as on the desktop page.
     readonly property bool editingDark: themeTabs.editingDark
     readonly property string editingPrefix: "cfg_" + ThemePolicy.keyPrefix("panel", page.editingDark)
     readonly property bool editingSetInEffect: page.editingDark === themeTabs.darkInEffect
@@ -130,8 +126,6 @@ Kirigami.ScrollablePage {
         page[page.editingPrefix + suffix] = value;
     }
 
-    // Copies every key of the set `dark` names over the other set, in the
-    // dialog's values only, as on the desktop page.
     function syncFrom(dark) {
         const from = "cfg_" + ThemePolicy.keyPrefix("panel", dark);
         const to = "cfg_" + ThemePolicy.keyPrefix("panel", !dark);
@@ -140,12 +134,8 @@ Kirigami.ScrollablePage {
         }
     }
 
-    // The families the lyrics and the track info render in, for the weight
-    // rows of AppearanceSection and TrackInfoSection. Computed here, from the
-    // plain cfg_ properties above, rather than inside either section: see
-    // AppearanceSection's lyricEffectiveFamily. The lyric font is the one of
-    // the set on screen, and so is the track info's "Same as lyrics", and
-    // the secondary lyrics' own font (DESIGN.md decision 78).
+    // Computed here rather than inside either section: see AppearanceSection's
+    // lyricEffectiveFamily.
     readonly property string lyricFamily: FontPolicy.lyricFamily(FontCatalog,
         page.themed("FontFamily"), Kirigami.Theme.defaultFont.family)
     readonly property string secondaryLyricFamily: FontPolicy.lyricFamily(FontCatalog,
@@ -154,17 +144,10 @@ Kirigami.ScrollablePage {
         page.cfg_panelTrackInfoFontSameAsLyrics, page.cfg_panelTrackInfoFontFamily,
         page.lyricFamily, Kirigami.Theme.defaultFont.family)
 
-    // Plain top-level property, same "Pattern 2" as the auto-hide block
-    // below: this SpinBox is declared directly in this file rather than
-    // inside AppearanceSection, so there is no child control for a "cfg_"
-    // property to alias into.
     property int cfg_panelWidth
 
-    // DESIGN.md decision 40: three controls here against the desktop tab's
-    // four -- no fade-duration SpinBox, because the panel never animates
-    // (it hides via Plasmoid.status, pulling the container out of the
-    // layout, not by fading opacity). See main.xml for why that is a real
-    // kcfg asymmetry and not an oversight.
+    // DESIGN.md decision 40: no fade-duration key here, because the panel never
+    // animates.
     property bool cfg_panelAutoHide
     property int cfg_panelHideDelaySec
     property bool cfg_panelHideNonMusic
@@ -173,11 +156,9 @@ Kirigami.ScrollablePage {
         width: parent.width
         spacing: Kirigami.Units.largeSpacing
 
-        // DESIGN.md decision 18: the frontend keys are per-instance, and
-        // nothing in the dialog said so. Two widgets out at once is a
-        // supported arrangement (DESIGN.md section 2.1), and the tabs that do
-        // reach every widget ("Global settings", "Lyrics Service") say so in
-        // their own banners, which made the silence here read as "shared".
+        // DESIGN.md decision 18: the frontend keys are per-instance. The tabs
+        // that do reach every widget say so in their own banners, so silence
+        // here would read as "shared".
         Kirigami.InlineMessage {
             Layout.fillWidth: true
             visible: true
@@ -227,12 +208,10 @@ Kirigami.ScrollablePage {
                 secondaryLyricFontWeightDefault: page.themed("SecondaryLyricFontWeightDefault")
                 secondaryLyricFontItalicDefault: page.themed("SecondaryLyricFontItalicDefault")
                 liftSupported: false
-                // No panel lift keys exist, so the magnitude row stays hidden
-                // and the toggle above it reads unchecked-and-disabled.
+                // No panel lift keys exist.
                 wordLift: false
                 wordLiftRowVisible: false
-                // Nor next line keys (DESIGN.md decision 80): both of its
-                // rows stay hidden.
+                // Nor next line keys (DESIGN.md decision 80).
                 nextLineSupported: false
                 wordByWord: page.themed("WordByWord")
                 syntheticWordByWord: page.themed("WordByWordSynthetic")
@@ -287,7 +266,6 @@ Kirigami.ScrollablePage {
                 onTrackInfoColorEdited: value => page.editThemed("TrackInfoColor", value)
                 onTrackInfoStrokeEnabledEdited: value => page.editThemed("TrackInfoStroke", value)
                 onTrackInfoStrokeColorEdited: value => page.editThemed("TrackInfoStrokeColor", value)
-                // Shared by both sets: see editLyricFamily.
                 setInEffect: page.editingSetInEffect
                 trackInfoFontSameAsLyrics: page.cfg_panelTrackInfoFontSameAsLyrics
                 trackInfoFontWeight: page.cfg_panelTrackInfoFontWeight
@@ -295,11 +273,10 @@ Kirigami.ScrollablePage {
             }
         }
 
-        // The rest of the track info, shared by both sets and so outside
-        // the tabs. Like every form outside the frame it takes wideMode from
-        // the one inside, which the frame's padding makes the narrowest: on
-        // their own, the forms would switch between one and two columns at
-        // different page widths.
+        // Like every form outside the frame it takes wideMode from the one
+        // inside, which the frame's padding makes the narrowest: on their own,
+        // the forms would switch between one and two columns at different page
+        // widths.
         TrackInfoSection {
             Layout.fillWidth: true
             twinFormLayouts: [appearanceSection]
@@ -327,13 +304,8 @@ Kirigami.ScrollablePage {
         QQC2.SpinBox { id: panelLightFontSize; visible: false }
         QQC2.SpinBox { id: panelTrackInfoFontSize; visible: false }
 
-        // Plasma 6.7 gives panel applets no drag-resize at all, so this is
-        // the only way to size the widget in a panel. A separate FormLayout
-        // rather than a fourth control folded into AppearanceSection: width
-        // is panel-only (the desktop tab sizes itself by dragging its own
-        // widget, see ConfigDesktopAppearance.qml), so there is no shared
-        // control for it to become. twinFormLayouts keeps its label column
-        // aligned with AppearanceSection's above despite being separate.
+        // Plasma 6.7 gives panel applets no drag-resize at all, so this is the
+        // only way to size the widget in a panel.
         Kirigami.FormLayout {
             Layout.fillWidth: true
             twinFormLayouts: [appearanceSection]

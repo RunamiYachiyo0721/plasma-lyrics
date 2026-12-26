@@ -18,8 +18,6 @@
 
 #include <unistd.h>
 
-// A data-driven test below feeds one of these through QTest's data table
-// per key save() writes, so it needs to be a registered meta type.
 Q_DECLARE_METATYPE(std::function<void(BackendConfig &)>)
 
 namespace {
@@ -34,12 +32,11 @@ QString rawSettingsFileContents()
     return QString::fromUtf8(file.readAll());
 }
 
-// Writes the literal ini text directly, bypassing QSettings entirely --
-// same reason as daemon/tests/tst_config.cpp's helper of the same shape:
-// a same-process QSettings::setValue(key, QStringList()) does not
-// round-trip through the `@Invalid()` literal a genuinely fresh read
-// would see (Qt's in-process QConfFile cache hands a same-process reader
-// the pre-serialization valid-empty variant instead).
+// Writes the literal ini text directly, bypassing QSettings entirely: a
+// same-process QSettings::setValue(key, QStringList()) does not round-trip
+// through the `@Invalid()` literal a genuinely fresh read would see (Qt's
+// in-process QConfFile cache hands a same-process reader the pre-serialization
+// valid-empty variant instead).
 void writeRawSettingsFileContents(const QByteArray &content)
 {
     const QSettings settings(QSettings::IniFormat, QSettings::UserScope,
@@ -50,10 +47,9 @@ void writeRawSettingsFileContents(const QByteArray &content)
     file.write(content);
 }
 
-// Temporarily strips write permission from a file, restoring the original
-// permissions on scope exit regardless of how the scope is left (including
-// an early QVERIFY return), so a failed assertion in the middle of a test
-// cannot leave the shared settings file read-only for whatever runs next.
+// Restores the permissions on scope exit (including an early QVERIFY return),
+// so a failed assertion cannot leave the shared settings file read-only for
+// whatever runs next.
 class ScopedReadOnlyFile
 {
 public:
@@ -75,10 +71,8 @@ private:
     QFileDevice::Permissions m_original;
 };
 
-// Mirrors daemon/tests/tst_controlservice.cpp's helper of the same shape,
-// extended to also record severity: the config-change lines split between
-// qCInfo and qCWarning depending on which report* call produced them, and
-// several tests below need to tell the two apart.
+// Severity is recorded too: which report* call produced a line decides between
+// qCInfo and qCWarning.
 QList<QPair<QtMsgType, QString>> *capturedMessages = nullptr;
 
 void captureMessages(QtMsgType type, const QMessageLogContext &, const QString &message)
@@ -158,21 +152,14 @@ public Q_SLOTS:
     }
 };
 
-// Registers a Control-interface fake on the session bus and guarantees it
-// is unregistered on scope exit -- including an early QVERIFY/QCOMPARE/
-// QTRY_* return from inside a test body, which a plain trailing
-// bus.unregisterObject()/unregisterService() pair does not survive. Without
-// this, a failed assertion between registration and that trailing call
-// skips it, leaving the connection's dispatch table pointing at the
-// FakeControlService instance that is about to be destroyed; a later test
-// registering its own fresh fake at the same well-known name/path can then
-// have some of ITS D-Bus traffic misrouted to (or answered by residue of)
-// the never-unregistered previous one -- reviewer-confirmed with a probe.
-// The destructor also pumps the event loop briefly before unregistering,
-// so a fire-and-forget QDBus::NoBlock call the test's own save()/
-// restartService() triggered -- which can still be in flight when the test
-// function returns -- gets delivered to THIS fake (about to be discarded
-// anyway) rather than leaking into whatever the next test registers.
+// Unregisters on scope exit -- including an early QVERIFY/QCOMPARE/QTRY_*
+// return, which a trailing unregisterObject()/unregisterService() pair would
+// not survive: the connection's dispatch table would keep pointing at the
+// destroyed FakeControlService, and a later test's fake at the same name/path
+// could have some of its D-Bus traffic misrouted there. The destructor pumps
+// the event loop briefly before unregistering, so a fire-and-forget
+// QDBus::NoBlock call still in flight is delivered to THIS fake rather than to
+// whatever the next test registers.
 class ScopedControlService
 {
 public:
@@ -227,13 +214,10 @@ private Q_SLOTS:
         bus.unregisterObject(QStringLiteral("/io/github/swim233/PlasmaLyrics"));
         bus.unregisterService(QStringLiteral("io.github.swim233.PlasmaLyrics"));
         // A previous test's fire-and-forget QDBus::NoBlock report* call can
-        // still be in flight at this point even after that test's
-        // ScopedControlService drained and unregistered (see its comment
-        // above) -- reviewer-reproduced. With nothing registered at the
-        // path right now, any such straggler that arrives during this wait
-        // is answered with an error and consumed by the bus itself, rather
-        // than being queued for whatever this test is about to register at
-        // the same name/path.
+        // still be in flight here even after its ScopedControlService drained
+        // and unregistered. With nothing registered at the path during this
+        // wait, the bus answers such a straggler with an error instead of
+        // queueing it for whatever this test is about to register.
         QTest::qWait(20);
         QSettings settings(QSettings::IniFormat, QSettings::UserScope,
                            QStringLiteral("plasma-lyrics"),
@@ -244,9 +228,7 @@ private Q_SLOTS:
 
     void cleanup()
     {
-        // Symmetric with init() above: drains this test's own stragglers
-        // (if any) right after it ends too, rather than leaving that
-        // entirely to the next test's init().
+        // Symmetric with init(): drains this test's own stragglers too.
         auto bus = QDBusConnection::sessionBus();
         bus.unregisterObject(QStringLiteral("/io/github/swim233/PlasmaLyrics"));
         bus.unregisterService(QStringLiteral("io.github.swim233.PlasmaLyrics"));
@@ -296,11 +278,9 @@ private Q_SLOTS:
         }
     }
 
-    // Q24 / DESIGN.md decision 67: players/blacklist and
-    // filter/musicUrlPrefixes must distinguish "unset" (-> built-in
-    // default), "explicitly emptied" (-> empty, not the default) and
-    // "populated" (-> the stored value), and the write side must never
-    // produce the literal `@Invalid()`. See A.2-A.4 in SPEC.md.
+    // DESIGN.md decision 67: players/blacklist and filter/musicUrlPrefixes
+    // must distinguish "unset", "explicitly emptied" and "populated", and the
+    // write side must never produce the literal `@Invalid()`.
 
     void blacklistUnsetUsesBuiltInDefault()
     {
@@ -362,11 +342,8 @@ private Q_SLOTS:
         QCOMPARE(restarted.musicUrlPrefixes(), QStringLiteral("https://example.invalid/"));
     }
 
-    // A.3.5: providers/order and providers/enabled keep their pre-existing
-    // "empty means: use the built-in default" semantics, but the write side
-    // must stop producing `@Invalid()` too. Verified against the daemon's
-    // own Config reading the same file, so both sides are proven to still
-    // agree -- not just BackendConfig in isolation.
+    // Verified against the daemon's own Config reading the same file, so both
+    // sides are shown to agree -- not just BackendConfig in isolation.
 
     void emptyProviderOrderWritesNoInvalidLiteralAndDaemonStillFallsBackToBuiltIn()
     {
@@ -376,9 +353,8 @@ private Q_SLOTS:
             QVERIFY(config.save());
         }
         QVERIFY(!rawSettingsFileContents().contains(QStringLiteral("@Invalid()")));
-        // Asserted against the accessor, not a hard-coded three-element
-        // literal: C2 appends "qq" to it, and a literal here would
-        // silently drift stale once that merges.
+        // Against the accessor, not a literal, which would silently drift
+        // stale when the built-in order changes.
         QCOMPARE(PlasmaLyrics::Config().providerOrder(),
                  PlasmaLyrics::Config::builtInProviderOrder());
     }
@@ -393,10 +369,9 @@ private Q_SLOTS:
             config.setEnabledProviders({});
             QVERIFY(config.save());
         }
-        // qa-a-2: checking daemonConfig's *behaviour* below is not the
-        // same as checking what KeepPresentAsBlank actually put on disk --
-        // reading the raw bytes is what rules out the empty-QStringList-
-        // round-trips-to-@Invalid() failure this policy exists to avoid.
+        // The raw bytes, not daemonConfig's *behaviour* below, show what
+        // KeepPresentAsBlank actually put on disk: it exists to keep an empty
+        // QStringList from being written as @Invalid().
         const QString rawAfterSave = rawSettingsFileContents();
         QVERIFY(!rawAfterSave.contains(QStringLiteral("@Invalid()")));
         const QStringList rawLinesAfterSave = rawAfterSave.split(QLatin1Char('\n'));
@@ -406,24 +381,16 @@ private Q_SLOTS:
         }));
         PlasmaLyrics::Config daemonConfig;
         QCOMPARE(daemonConfig.providerOrder(), customOrder);
-        // Matches Config::enabledProviderOrder()'s pre-existing behaviour:
-        // an empty selection falls all the way back to the hard-coded
-        // built-in order, not to the (customised) providers/order above --
-        // see tst_config's emptyEnabledSetFallsBackToBuiltInOrder(), which
-        // this mirrors on the write side. Asserted against the accessor,
-        // not a hard-coded literal, since C2 appends "qq" to it.
+        // The write-side mirror of tst_config's
+        // emptyEnabledSetFallsBackToBuiltInOrder().
         const QStringList enabled = daemonConfig.enabledProviderOrder();
         QCOMPARE(enabled, PlasmaLyrics::Config::builtInProviderOrder());
-        // Load-bearing on its own: pins that the result is the built-in
-        // default specifically, not merely the seeded custom order above
-        // (which qa-a-2's mutation -- present-but-drained providers/enabled
-        // treated as absent -- would otherwise return instead).
+        // The built-in default specifically: treating a present-but-blank
+        // providers/enabled as absent would return the custom order above.
         QVERIFY(enabled != customOrder);
     }
 
-    // filter/platforms uses the same three-state marker machinery as the
-    // two Q24 keys (DESIGN.md decision 67); its migration target differs,
-    // covered separately below.
+    // filter/platforms has the same three states (DESIGN.md decision 67).
 
     void platformsUnsetUsesBuiltInDefault()
     {
@@ -459,10 +426,8 @@ private Q_SLOTS:
         QVERIFY(!restarted.platformApple());
     }
 
-    // A.3b: a leaked `filter/platforms=@Invalid()` migrates to explicitly
-    // empty, not to the built-in default -- the only way that literal gets
-    // written is a user deliberately unchecking both platforms, so
-    // migration must not silently re-enable them.
+    // The only way that literal gets written is a user deliberately unchecking
+    // both platforms, so migration must not silently re-enable them.
     void migrationOfLeakedPlatformsInvalidLiteralPreservesExplicitEmptyNotDefault()
     {
         writeRawSettingsFileContents(QByteArrayLiteral("[filter]\nplatforms=@Invalid()\n"));
@@ -557,8 +522,7 @@ private Q_SLOTS:
         QVERIFY(config.save());
     }
 
-    // DESIGN.md decision 75: save() reports exactly the keys whose rendered
-    // value actually changed, and nothing for a no-op save.
+    // DESIGN.md decision 75.
 
     void saveReportsOnlyTheKeysThatActuallyChanged()
     {
@@ -617,13 +581,9 @@ private Q_SLOTS:
         QVERIFY(found);
     }
 
-    // Reviewer-confirmed bug: comparing the redacted renderings to decide
-    // whether network/proxyUrl changed missed a credentials-only edit
-    // entirely (same host:port -> same redacted string -> "unchanged"),
-    // even though the ini file was rewritten. The fix compares the raw
-    // strings instead, so this must still produce a line -- with an
-    // old/new that are identical once redacted, since nothing else can be
-    // shown about a credentials-only change.
+    // The edit redacts to the same string on both sides, so comparing the
+    // redacted renderings would miss it. The line has identical old/new, since
+    // nothing else can be shown about a credentials-only change.
     void proxyUrlCredentialsOnlyChangeStillReportsAndForwardsAnIdenticalLine()
     {
         FakeControlService service;
@@ -662,11 +622,9 @@ private Q_SLOTS:
         }));
     }
 
-    // DESIGN.md decision 75: every key save() writes must be independently
-    // covered by an exact-line assertion -- a probe that deleted the
-    // record() call for one key (players/blacklist) left this file green
-    // before this test existed. One row per key (two for each of the
-    // three-state keys, to also cover clearing to empty).
+    // DESIGN.md decision 75: one row per key save() writes, so a missing
+    // record() call for one key fails here. Two rows for each of the
+    // three-state keys, to also cover clearing to empty.
     void singleKeyChangeReportsExactlyOneLine_data()
     {
         QTest::addColumn<QString>("key");
@@ -918,14 +876,12 @@ private Q_SLOTS:
         QVERIFY(sawWarning);
     }
 
-    // Regression test for the cross-test D-Bus leak the reviewer found: a
-    // test that registers a fake and forwards changes, placed immediately
-    // before forwardsConfigChangesToDaemon() below, so that test's fresh
-    // fake would receive this one's fire-and-forget calls too if the
-    // isolation (ScopedControlService's drain-before-unregister plus the
-    // init()/cleanup() drains) ever regressed. Deliberately kept rather
-    // than removed once it passed, since it is the only test that would
-    // catch that regression.
+    // Guards the cross-test isolation (ScopedControlService's
+    // drain-before-unregister plus the init()/cleanup() drains): it registers
+    // a fake and forwards changes immediately before
+    // forwardsConfigChangesToDaemon() below, whose fresh fake would receive
+    // this one's fire-and-forget calls too if the isolation regressed. The
+    // only test that would catch that, so it stays directly before that one.
     void earlierForwardingTestDoesNotLeakIntoALaterOne()
     {
         FakeControlService service;
@@ -953,10 +909,9 @@ private Q_SLOTS:
         config.setNetworkTimeoutMs(9000);
         QVERIFY(config.save());
 
-        // Waits for each specific call by its full field set (store/applet/
-        // form/key/old/new), not a bare count -- a stray call leaked in
-        // from another test would still leave the total at 2 if it happened
-        // to replace one of these, so the count alone would not catch it.
+        // The full field set, not a bare count: a stray call leaked in from
+        // another test could replace one of these and still leave the total at
+        // 2.
         const auto hasCall = [&service](const QString &key, const QString &oldValue,
                                         const QString &newValue) {
             return std::any_of(service.configChanges.cbegin(), service.configChanges.cend(),
@@ -971,8 +926,7 @@ private Q_SLOTS:
         QTRY_VERIFY(hasCall(QStringLiteral("providers/netease/timeoutMs"),
                             QStringLiteral("4000"), QStringLiteral("9000")));
 
-        // And nothing else -- catches a stray extra call (from this test's
-        // own bug or a leaked one) that a presence check alone would miss.
+        // A presence check alone would miss a stray extra call.
         for (const auto &call : service.configChanges) {
             QVERIFY(call.key == QStringLiteral("lyrics/filterLeadingCredits")
                     || call.key == QStringLiteral("providers/netease/timeoutMs"));

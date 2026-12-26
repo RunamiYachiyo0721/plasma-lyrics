@@ -15,10 +15,9 @@ namespace {
 constexpr auto fakeService = "org.mpris.MediaPlayer2.tstfake";
 constexpr auto fakePath = "/org/mpris/MediaPlayer2";
 
-// Mirrors tst_resolver.cpp's MessageCapture: qInstallMessageHandler receives
-// the raw, unformatted message text (the pattern from qSetMessagePattern is
-// only applied by the default handler), so this captures exactly what each
-// qCInfo/qCWarning call streamed, with no category prefix or timestamp.
+// qInstallMessageHandler receives the raw, unformatted message text (the
+// pattern from qSetMessagePattern is only applied by the default handler),
+// with no category prefix or timestamp.
 QStringList *capturedMessages = nullptr;
 
 void captureMessages(QtMsgType type, const QMessageLogContext &, const QString &message)
@@ -158,11 +157,9 @@ private Q_SLOTS:
                  "this test needs a session bus; run it under dbus-run-session");
     }
 
-    // The regression this file exists for. QDBusServiceWatcher only ever
-    // signals for names passed to addWatchedService(), and the manager could
-    // only pass the ones already on the bus, so a player that started after
-    // the daemon stayed invisible until the daemon was restarted. Since the
-    // daemon starts with the session, that was every player.
+    // The regression this file exists for: a player that starts after the
+    // daemon must be discovered. QDBusServiceWatcher cannot do that, because
+    // it only signals for names passed to addWatchedService().
     void discoversPlayerRegisteredAfterStartup()
     {
         MprisManager manager(PolicyConfig{});
@@ -205,9 +202,9 @@ private Q_SLOTS:
     {
         MprisManager manager(PolicyConfig{});
         QSignalSpy spy(&manager, &MprisManager::activeStateChanged);
-        // Every name on the bus reaches the NameOwnerChanged slot now, not just
-        // the watched ones, so the prefix test is the only thing keeping the
-        // manager from probing unrelated services.
+        // Every name on the bus reaches the NameOwnerChanged slot, so the
+        // prefix test is the only thing keeping the manager from probing
+        // unrelated services.
         QVERIFY(QDBusConnection::sessionBus().registerService(QStringLiteral("org.example.NotAPlayer")));
         QVERIFY(!spy.wait(500));
         QVERIFY(!manager.activeState().has_value());
@@ -285,26 +282,20 @@ private Q_SLOTS:
 
     void takeoverLogsPreviousActiveService()
     {
-        // Regression test for removeService() blanking m_activeService before
-        // calling selectActive(): a handover triggered by the active player
-        // vanishing used to log "from=none" instead of the real previous
-        // service. A genuine second player would need its own D-Bus
-        // connection (registerObject allows only one handler per object path
-        // per connection, and every MPRIS player exports at the same fixed
-        // "/org/mpris/MediaPlayer2" path) -- but opening a second connection
-        // from within this same process deadlocks: a blocking call issued
-        // from the default connection (MprisPlayer::getAll()) can stall the
-        // thread that dispatches the second connection's incoming calls, and
-        // vice versa. Sidestepping that: this fixture registers a *second
-        // service name* on the *same* sessionBus() connection as the first
-        // FakePlayer's, without exporting a second object at the path. Since
-        // QDBusConnection dispatches by (connection, path) and not by which
-        // of the process's own names a message was addressed to, both names
-        // are answered by the same FakePlayer object -- so nameB reports
-        // identical metadata to fakeService and this fixture cannot tell two
-        // real players apart by content. It is only good for what this test
-        // needs: two distinct *service names* that MprisManager tracks as
-        // separate players, to exercise the active-player handover log.
+        // removeService() blanks m_activeService before calling
+        // selectActive(); the handover log must still name the real previous
+        // service, not "from=none".
+        //
+        // This fixture registers a *second service name* on the *same*
+        // sessionBus() connection, without a second object. QDBusConnection
+        // dispatches by (connection, path), so the same FakePlayer answers
+        // for both names and they report identical metadata: enough for two
+        // names that MprisManager tracks as separate players, not for telling
+        // two players apart by content. Not a second connection, because that
+        // deadlocks within one process: a blocking call issued from the
+        // default connection (MprisPlayer::getAll()) can stall the thread
+        // that dispatches the second connection's incoming calls, and vice
+        // versa.
         MessageCapture capture;
         MprisManager manager(PolicyConfig{});
         QSignalSpy activeSpy(&manager, &MprisManager::activeStateChanged);
@@ -320,8 +311,6 @@ private Q_SLOTS:
                                      && manager.activeState()->service == nameB,
                                  5000);
 
-        // nameB (the active player) now vanishes; the original fakeService
-        // player is the only one left and must take over.
         QDBusConnection::sessionBus().unregisterService(nameB);
         QTRY_VERIFY_WITH_TIMEOUT(manager.activeState().has_value()
                                      && manager.activeState()->service == QString::fromLatin1(fakeService),
@@ -359,8 +348,8 @@ private Q_SLOTS:
         QVERIFY(player.announceRate(1.5));
         // Poll instead of a fixed sleep, so CI load can't turn this into a
         // flake; it also proves the second selectActive() pass actually
-        // observed the new rate (i.e. apply() -> onPlayerChanged() really
-        // ran) rather than the assertions below passing because nothing did.
+        // observed the new rate rather than the assertions below passing
+        // because nothing ran.
         QTRY_VERIFY_WITH_TIMEOUT(manager.activeState().has_value()
                                      && manager.activeState()->rate == 1.5,
                                  2500);

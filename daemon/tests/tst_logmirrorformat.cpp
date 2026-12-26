@@ -18,9 +18,6 @@ private Q_SLOTS:
     {
         QCOMPARE(displayCategory("plasmalyrics.daemon"), QStringLiteral("daemon"));
         QCOMPARE(displayCategory("plasmalyrics.provider.netease"), QStringLiteral("provider.netease"));
-        // A category that does not start with the prefix is passed through
-        // unchanged rather than mangled -- this should never happen for our
-        // own six categories, but the function must not assume it can't.
         QCOMPARE(displayCategory("not.plasmalyrics.daemon"), QStringLiteral("not.plasmalyrics.daemon"));
     }
 
@@ -33,12 +30,6 @@ private Q_SLOTS:
         QCOMPARE(typeName(QtFatalMsg), QLatin1String("fatal"));
     }
 
-    // Matches Qt's own mapping (debug=7/info=6/warning=4/critical=2/
-    // fatal=1), not an independently chosen scale: early log lines, before
-    // main() installs mirrorMessage, go through Qt's native journald sink
-    // and already use these values, so a different mapping here would put
-    // the same severity at two different priorities depending on which
-    // handler happened to log it.
     void mapsSyslogPriorities()
     {
         QCOMPARE(syslogPriority(QtDebugMsg), 7);
@@ -59,20 +50,17 @@ private Q_SLOTS:
 
     void plainLineFormatIsLocked()
     {
-        // This is the format everyone saw before this feature existed, and
-        // it is still what Plain-sink stderr and the log file mirror
-        // render by default. Any change here is a user-visible regression.
+        // What Plain-sink stderr and the log file mirror render by
+        // default. Any change here is a user-visible regression.
         QCOMPARE(plainLine(kTimestamp, QtInfoMsg, QStringLiteral("daemon"), QStringLiteral("started")),
                  QStringLiteral("[2026-09-11 12:00:00.000] info daemon started"));
     }
 
-    // --- renderMirroredLine: the 6 (sink x honorEnvPattern) combinations ---
+    // --- renderMirroredLine: the (sink x honorEnvPattern) combinations -----
     //
-    // Plain is exercised here as both stderr's own Plain sink and as a
-    // stand-in for the log-file mirror: mirrorMessage() always calls
-    // renderMirroredLine(StderrSink::Plain, ...) for the file regardless of
-    // the actual stderr sink, so there is no separate "file" branch at this
-    // layer -- these Plain-sink cases are that branch.
+    // The Plain cases also cover the log-file mirror: mirrorMessage() always
+    // calls renderMirroredLine(StderrSink::Plain, ...) for the file, so there
+    // is no separate "file" branch at this layer.
 
     void rendersPlainSinkWithoutEnvPattern()
     {
@@ -91,12 +79,9 @@ private Q_SLOTS:
 
     void rendersTtySinkWithoutEnvPattern()
     {
-        // info gets no color at all -- same bytes as Plain.
         QCOMPARE(renderMirroredLine(StderrSink::Tty, QtInfoMsg, QStringLiteral("daemon"),
                                      QStringLiteral("started"), kTimestamp, false, QString()),
                  QStringLiteral("[2026-09-11 12:00:00.000] info daemon started"));
-        // Every non-info severity wraps the plain line in its ANSI color
-        // and a trailing reset.
         QCOMPARE(renderMirroredLine(StderrSink::Tty, QtWarningMsg, QStringLiteral("daemon"),
                                      QStringLiteral("proxy configuration rejected"), kTimestamp, false, QString()),
                  QStringLiteral("\x1b[33m[2026-09-11 12:00:00.000] warning daemon proxy configuration rejected\x1b[0m"));
@@ -110,9 +95,8 @@ private Q_SLOTS:
 
     void rendersTtySinkWithEnvPattern()
     {
-        // The env pattern's rendering replaces the body, but the ANSI wrap
-        // is still layered on by severity -- QT_MESSAGE_PATTERN controls
-        // the text, not whether a terminal gets colored.
+        // QT_MESSAGE_PATTERN controls the text, not whether a terminal gets
+        // colored.
         const QString patterned = QStringLiteral("ENVTEST|critical|plasmalyrics.daemon|already running");
         QCOMPARE(renderMirroredLine(StderrSink::Tty, QtCriticalMsg, QStringLiteral("daemon"),
                                      QStringLiteral("already running"), kTimestamp, true, patterned),
@@ -121,7 +105,6 @@ private Q_SLOTS:
 
     void rendersJournaldSinkWithoutEnvPattern()
     {
-        // No timestamp, no level word, just "<priority>category message".
         QCOMPARE(renderMirroredLine(StderrSink::Journald, QtInfoMsg, QStringLiteral("daemon"),
                                      QStringLiteral("started"), kTimestamp, false, QString()),
                  QStringLiteral("<6>daemon started"));
@@ -141,22 +124,16 @@ private Q_SLOTS:
 
     void rendersJournaldSinkWithEnvPattern()
     {
-        // The "<N>" prefix survives QT_MESSAGE_PATTERN -- journald cannot
-        // parse pattern text, only that leading marker -- but the body
-        // after it becomes the env pattern's own rendering verbatim.
+        // The "<N>" prefix survives QT_MESSAGE_PATTERN: journald cannot
+        // parse pattern text, only that leading marker.
         const QString patterned = QStringLiteral("ENVTEST|info|plasmalyrics.daemon|started");
         QCOMPARE(renderMirroredLine(StderrSink::Journald, QtInfoMsg, QStringLiteral("daemon"),
                                      QStringLiteral("started"), kTimestamp, true, patterned),
                  QStringLiteral("<6>") + patterned);
     }
 
-    // journald splits stdout/stderr on newlines and treats each physical
-    // line as its own entry -- a prefix on only the first line would leave
-    // every continuation line at journald's default priority instead of
-    // the message's real one (this is exactly what the multi-line Qt
-    // locale warning showed under manual review: the first line carried
-    // the right PRIORITY, the next two did not). Every line must carry
-    // its own "<N>" prefix, in both the default body and the
+    // Qt's locale warning is one real multi-line message. Every line must
+    // carry its own "<N>" prefix, in both the default body and the
     // QT_MESSAGE_PATTERN-rendered body.
     void rendersJournaldSinkMultiLineMessage()
     {

@@ -8,11 +8,11 @@
 #include <cmath>
 #include <limits>
 
-// DESIGN.md decision 77: WordParticleLayer's own half, without GL. The QML
-// suite runs the software backend, which never draws the layer's node, so
-// the node's life and contents are pinned here by calling updatePaintNode()
-// directly, the way the scene graph would. Only relations are asserted, never
-// glyph sizes: the CI container has hardly any fonts.
+// DESIGN.md decision 77. The QML suite runs the software backend, which never
+// draws the layer's node, so the node's life and contents are pinned here by
+// calling updatePaintNode() directly, the way the scene graph would. Only
+// relations are asserted, never glyph sizes: the CI container has hardly any
+// fonts.
 namespace {
 
 class Layer : public WordParticleLayer
@@ -54,7 +54,8 @@ QVariantMap line(qint64 startMs, const QVariantList &words)
             {QStringLiteral("font"), lineFont()}, {QStringLiteral("words"), words}};
 }
 
-// Two words at 1000 and 1400; the last particle goes out before 1490 + 2050.
+// The last particle goes out within kBirthSpreadMs + kLifeMs of the second
+// word's start.
 QVariantMap twoWords()
 {
     return line(1000, {word(1000, 1400, QStringLiteral("ab"), 0), word(1400, 1800, QStringLiteral("cd"), 60)});
@@ -74,11 +75,9 @@ double distance(const QSGGeometry::ColoredPoint2D &a, const QSGGeometry::Colored
     return std::hypot(double(a.x) - b.x, double(a.y) - b.y);
 }
 
-// How far the sprite whose centre is vertex `centre` is, on any ring but the
-// outermost, from carrying p with its core held at `floor` logical pixels,
-// in colour steps. Its size and each ring's radius are read back from the
-// vertices; red only: #fffaf5's red is 1, so the centre's red is b and a
-// ring's b × p.
+// How far the sprite whose centre is vertex `centre` is from carrying p with
+// its core held at `floor` logical pixels, in colour steps. Red only:
+// #fffaf5's red is 1, so the centre's red is b and a ring's b × p.
 double ringError(const QSGGeometry::ColoredPoint2D *v, int centre, double floor)
 {
     const int rings = WordParticles::kRings;
@@ -120,7 +119,7 @@ public:
     // the offscreen platform honours too. Qt multiplies QT_SCALE_FACTOR with
     // one per-screen factor, taken from QT_SCREEN_SCALE_FACTORS if set and
     // otherwise from the font or physical DPI, so those go -- a developer
-    // environment's QT_FONT_DPI=144 would otherwise make it 3. A layer with
+    // environment's QT_FONT_DPI would otherwise change the ratio. A layer with
     // no window, as in all but one case, still draws at ratio 1.
     static void initMain()
     {
@@ -142,10 +141,9 @@ private Q_SLOTS:
         QCOMPARE(layer.paint(), nullptr);
     }
 
-    // qa-1's finding, without GL: a node left in the scene with no vertices
-    // is never drawn again once it fills up, so the layer must never hand the
-    // scene graph one. The node goes when nothing is visible and a fresh one
-    // comes with the next visible particle.
+    // A node left in the scene with no vertices is never drawn again once it
+    // fills up (WordParticleLayer's class comment), so the layer must never
+    // hand the scene graph one.
     void aNodeLivesOnlyWhileSomethingIsVisible()
     {
         Layer layer;
@@ -159,16 +157,13 @@ private Q_SLOTS:
                  vertices / WordParticles::kVerticesPerSprite * WordParticles::kIndicesPerSprite);
         QCOMPARE(node->geometry()->indexType(), int(QSGGeometry::UnsignedIntType));
 
-        // A seek into the gap before the line: nothing visible, no node.
         layer.setPositionMs(900);
         QCOMPARE(layer.paint(), nullptr);
-        // Back in flight: a new node with the same particles.
         layer.setPositionMs(1500);
         node = layer.paint();
         QVERIFY(node);
         QCOMPARE(node->geometry()->vertexCount(), vertices);
 
-        // Off and on again mid-line, the other way qa-1 reached it.
         layer.setActive(false);
         QCOMPARE(layer.paint(), nullptr);
         layer.setActive(true);
@@ -176,7 +171,6 @@ private Q_SLOTS:
         QVERIFY(node);
         QCOMPARE(node->geometry()->vertexCount(), vertices);
 
-        // Played through: whatever is returned is never an empty node.
         for (double position = 0; position < 4000; position += 23) {
             layer.setPositionMs(position);
             node = layer.paint();
@@ -185,12 +179,9 @@ private Q_SLOTS:
         QCOMPARE(node, nullptr);
     }
 
-    // Decision 77: every length is defined at 34 px. The motion scales with
-    // x = fontSize / 34 and the size with g(x), which is x up to 34 px -- the
-    // panel's 16 px draws at 16 / 34 -- and grows ever slower above it. The
-    // birth points do not move, so each sprite's R, from its centre to its
-    // outermost ring, halves exactly at 17 px and grows by g(2), not 2, at
-    // 68 px.
+    // Decision 77. The birth points do not move, so each sprite's R, from its
+    // centre to its outermost ring, halves exactly at 17 px and grows by g(2),
+    // not 2, at 68 px.
     void sizesScaleWithTheFontSize()
     {
         Layer full;
@@ -225,9 +216,8 @@ private Q_SLOTS:
         }
     }
 
-    // The core's σ has a floor of 1.5 device pixels, and without a window
-    // the ratio is 1: at 17 px most sprites are under 1.5 px, and their rings
-    // carry the Gaussian of a 1.5 px core.
+    // Without a window the ratio is 1; at 17 px most sprites are under the
+    // floor.
     void aSmallCoreIsHeldAtOneAndAHalfDevicePixels()
     {
         Layer layer;
@@ -252,9 +242,8 @@ private Q_SLOTS:
         QVERIFY(floored > 0);
     }
 
-    // In a window the floor is 1.5 of its device pixels: at ratio 2 (see
-    // initMain()), 0.75 logical pixels -- neither the ratio-1 floor nor one
-    // of 1.5 times the ratio.
+    // At ratio 2 (see initMain()) the floor is 0.75 logical pixels -- neither
+    // the ratio-1 floor nor one of 1.5 times the ratio.
     void aWindowsRatioSetsTheCoresFloor()
     {
         QQuickWindow window;
@@ -279,7 +268,6 @@ private Q_SLOTS:
         QVERIFY(floored > 0);
     }
 
-    // The item's own choice of blending, from its colour.
     void aLightColourAddsAndADarkOneBlends()
     {
         Layer layer;
@@ -309,9 +297,8 @@ private Q_SLOTS:
         QVERIFY(v[middle].r <= v[middle].a);
     }
 
-    // Measured once per line, from the words' own text: the ink leaves out
-    // trailing whitespace, and a new line with as many words as the last one
-    // is measured again.
+    // A new line with as many words as the last one has to be measured again
+    // too.
     void eachLineIsMeasuredFromItsOwnWords()
     {
         const QFontMetricsF metrics(lineFont());
@@ -334,8 +321,7 @@ private Q_SLOTS:
             QVERIFY(birth.x() <= left + 0.9 * ink + 1e-9);
         }
 
-        // The same words at another size -- "fit" shrinking them -- are
-        // measured again too.
+        // As when "fit" shrinks them.
         QVariantMap smaller = line(5000, {word(5000, 5400, wide, 0), word(5400, 5800, wide + QStringLiteral("  "), 400)});
         QFont font = lineFont();
         font.setPixelSize(17);
@@ -345,8 +331,7 @@ private Q_SLOTS:
         QCOMPARE(words.at(0).toMap().value(QStringLiteral("ink")).toDouble(), QFontMetricsF(font).horizontalAdvance(wide));
     }
 
-    // A move of the whole line (a translation appearing, the widget resized)
-    // moves the births of the line being sung with it.
+    // As when a translation appears or the widget is resized.
     void theLineBeingSungFollowsItsOrigin()
     {
         Layer layer;
@@ -362,11 +347,9 @@ private Q_SLOTS:
         QCOMPARE(layer.describeLine().value(QStringLiteral("x")).toDouble(), 100.0);
     }
 
-    // A next line growing into the current one (DESIGN.md decision 80): the
-    // line is captured at the scale it is drawn at, about the scale's
-    // origin, so every birth -- the same draws, from the same seeds -- lands
-    // where the glyph it rises from is. A line switched away from keeps the
-    // scale it had.
+    // As when a next line grows into the current one (DESIGN.md decision 80).
+    // Scaled about the scale's origin, every birth -- the same draws, from the
+    // same seeds -- lands where the glyph it rises from is.
     void aGrowingLineIsCapturedAtItsScale()
     {
         Layer layer;
@@ -402,9 +385,8 @@ private Q_SLOTS:
         }
     }
 
-    // Turned on while the line already follows an offset -- a marquee
-    // scrolled, and paused so that the offset never changes again -- the
-    // particles start from that offset, not from the unscrolled row.
+    // As on a marquee scrolled and then paused, so that the offset never
+    // changes again.
     void turnedOnTheLineFollowsTheOffsetItAlreadyHas()
     {
         Layer layer;
@@ -422,7 +404,6 @@ private Q_SLOTS:
         QCOMPARE(live.value(QStringLiteral("opacity")).toDouble(), 0.5);
     }
 
-    // The same line set again is no change at all.
     void anUnchangedLineIsIgnored()
     {
         Layer layer;
@@ -435,8 +416,6 @@ private Q_SLOTS:
         QCOMPARE(changes, 1);
     }
 
-    // Frames are asked for only while there is something to draw, plus the
-    // one that clears the last of it.
     void framesAreRequestedOnlyForParticles()
     {
         Layer idle;
@@ -479,9 +458,7 @@ private Q_SLOTS:
         QCOMPARE(layer.updateRequests(), requests + 2);
     }
 
-    // The desktop's stars: 283 vertices and 1512 indices each, every
-    // triangle within its own star, a core of R = 2.2 s at 34 px (s in
-    // [1.4, 3.5), no floor reached) and births from the raised band.
+    // 34 px reaches no floor, so the core has the star's own radius.
     void theDesktopDrawsStars()
     {
         Layer layer;
@@ -515,8 +492,8 @@ private Q_SLOTS:
             }
         }
 
-        // Births from 6.3% of the CJK ascent above the glyph top to 28.7%
-        // below it, where the panel's run from the top to 35% below.
+        // Births from the star's band, which starts above the glyph top, not
+        // the panel's.
         const double ascent = layer.describeLine().value(QStringLiteral("ascent")).toDouble();
         QVERIFY(ascent > 0);
         const double top = 40 - ascent;
@@ -526,11 +503,10 @@ private Q_SLOTS:
         }
     }
 
-    // panelMode changing -- a safeguard, since both of main.qml's
-    // representations set it as a literal: every kept line goes, and the
-    // line being sung is captured again in the new look, still following the
-    // offset and opacity it had -- what a layer of that look holds when
-    // turned off and on again at the same moment.
+    // A change of panelMode is a safeguard, since both of main.qml's
+    // representations set it as a literal. What has to come out is what a
+    // layer of the new look holds when turned off and on again at the same
+    // moment.
     void aLookChangeClearsLikeTurningOffAndOn()
     {
         // The line being sung follows a scrolled marquee and a block mid-fade.
@@ -579,7 +555,6 @@ private Q_SLOTS:
         QCOMPARE(stars, desktop.describeSnapshots());
         QCOMPARE(layer.particlesAliveUntilMs(), desktop.particlesAliveUntilMs());
 
-        // And back: dots again, from the same draws.
         layer.setPanelMode(true);
         QCOMPARE(changes, 2);
         QCOMPARE(layer.snapshotCount(), 1);
@@ -593,15 +568,12 @@ private Q_SLOTS:
         panel.setActive(true);
         QCOMPARE(layer.describeSnapshots(), panel.describeSnapshots());
 
-        // Turned off, a change leaves nothing either.
         layer.setActive(false);
         layer.setPanelMode(false);
         QCOMPARE(layer.snapshotCount(), 0);
         QCOMPARE(layer.paint(), nullptr);
     }
 
-    // A star lives 1800 ms: its line is kept, and the frame clock held,
-    // until the last one goes out, where a dot's would last to 2050 ms.
     void aStarsLifeHoldsItsLineAndTheClock()
     {
         Layer dots;

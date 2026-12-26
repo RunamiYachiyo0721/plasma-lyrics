@@ -21,26 +21,14 @@ public:
         UnexpectedPath,
     };
 
-    // Trims surrounding whitespace, then parses with QUrl::StrictMode.
-    // Only socks5:// and http:// (case-insensitive) are accepted; the host
-    // and an explicit 1-65535 port are required; the path must be empty or a
-    // single "/", and query and fragment must both be empty. On failure
-    // returns std::nullopt and, if error is non-null, sets *error to the
-    // specific reason.
+    // Accepts only socks5:// and http://, with a host and an explicit port.
     static std::optional<ProxySpec> parse(const QString &url, Error *error = nullptr);
 
-    // Best-effort, credential-free summary of an arbitrary manual proxy
-    // address string, for logging once parse() has already rejected it (the
-    // reason it failed is why the string cannot simply be run back through
-    // parse() -- e.g. a missing "//" makes QUrl treat the whole thing as an
-    // opaque path, so nothing is recognized as a host/port to validate).
-    // Reconstructs only scheme/host/port on a fresh QUrl -- it never copies
-    // the input's path, query, fragment or userinfo into the result, so
-    // nothing else in the original string can leak through. Returns an
-    // empty string when nothing can be shown safely (no recognizable
-    // scheme://host[:port] authority at all, or -- belt and suspenders --
-    // the reconstructed form still somehow carries an "@"); the caller
-    // should fall back to logging only raw.length() in that case.
+    // Best-effort, credential-free summary of an arbitrary manual proxy address
+    // string, for logging once parse() has already rejected it. It never copies
+    // the input's path, query, fragment or userinfo into the result. Returns an
+    // empty string when nothing can be shown safely; the caller should fall
+    // back to logging only raw.length() in that case.
     static QString redactedForLog(const QString &raw);
 
     Type type() const { return m_type; }

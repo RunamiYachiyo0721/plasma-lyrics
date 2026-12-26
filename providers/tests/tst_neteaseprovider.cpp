@@ -157,8 +157,7 @@ void NeteaseProviderTest::parsesSearchCandidates()
     QCOMPARE(candidates.size(), 3);
     QCOMPARE(candidates.first().trackId, QStringLiteral("423776453"));
     QCOMPARE(candidates.first().lengthMs, 286066);
-    // This fixture predates transNames; parsing it must not crash and must
-    // leave alternateTitles empty rather than inventing anything.
+    // This fixture predates transNames.
     QVERIFY(candidates.first().alternateTitles.isEmpty());
 }
 
@@ -175,12 +174,11 @@ void NeteaseProviderTest::parsesTransNamesIntoAlternateTitles()
     QVERIFY(idol != candidates.cend());
     QCOMPARE(idol->alternateTitles, QStringList{QStringLiteral("偶像")});
 
-    // D-6: alias is anime tie-in text ("TV动画《我推的孩子》片头曲"), not a
-    // title translation, and must not leak into alternateTitles.
+    // alias is anime tie-in text ("TV动画《我推的孩子》片头曲"), not a title translation,
+    // and must not leak into alternateTitles.
     QVERIFY(!idol->alternateTitles.contains(QStringLiteral("TV动画《我推的孩子》片头曲")));
 
-    // 群青 (1472480890) has no transNames key at all in the real response --
-    // parsing a missing field must not crash and must leave this empty.
+    // 群青 (1472480890) has no transNames key at all in the real response.
     const auto gunjou = std::find_if(candidates.cbegin(), candidates.cend(), [](const auto &candidate) {
         return candidate.trackId == QStringLiteral("1472480890");
     });

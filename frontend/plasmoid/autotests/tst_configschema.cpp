@@ -7,8 +7,7 @@
 // reads undefined for those keys, the config dialog initialises their cfg_
 // properties to 0/false/"" and writes those back on Save, and nothing in
 // qmllint or the QML test suite notices because neither of them opens this
-// file. A stray "--" inside an XML comment shipped exactly that way once
-// (v0.4.0's first cut), taking every panel* key with it.
+// file. A stray "--" inside an XML comment is enough to cause it.
 //
 // The parse below mirrors ConfigLoaderHandler::parse() -- same reader, same
 // loop shape -- so what passes here is what plasmashell will see.
@@ -43,8 +42,6 @@ QByteArray readAll(const QString &path)
     return file.readAll();
 }
 
-// Names of every <entry> the reader gets to before it stops. Error details
-// come back through the out-parameters so the assertion can quote them.
 QStringList parsedEntryNames(const QByteArray &xml, bool *hadError, QString *errorText, qint64 *errorLine)
 {
     QStringList names;
@@ -89,8 +86,6 @@ QHash<QString, SchemaEntry> parsedEntries(const QByteArray &xml)
     return entries;
 }
 
-// The text of each element inside the <entry> named `name` -- <default>,
-// <min>, <max> -- by element name, or nothing when there is no such entry.
 QHash<QString, QString> entryElements(const QByteArray &xml, const QString &name)
 {
     QHash<QString, QString> elements;
@@ -110,16 +105,15 @@ QHash<QString, QString> entryElements(const QByteArray &xml, const QString &name
     return elements;
 }
 
-// One row of ThemePolicy.js's darkDefaults table: a suffix of one form
-// factor and its dark key's default, unquoted.
+// One row of ThemePolicy.js's darkDefaults table.
 struct ThemedKey {
     QString form;
     QString suffix;
     QString defaultValue;
 };
 
-// The darkDefaults table, read line by line between its marker comments --
-// the layout ThemePolicy.js promises to keep. Empty when the markers are gone.
+// The darkDefaults table, read line by line between its marker comments -- the
+// layout ThemePolicy.js promises to keep.
 QList<ThemedKey> themeTable()
 {
     const QString policy = QString::fromUtf8(readAll(packageDir + QStringLiteral("/contents/ui/ThemePolicy.js")));
@@ -152,10 +146,9 @@ QList<ThemedKey> themeTable()
     return table;
 }
 
-// The `{ ... }` block whose opening brace is at `open`, braces included, or
-// empty when it never closes. Plain counting, which a brace inside a string
-// or comment would throw off -- main.qml has none, and one would make the
-// test that reads the block fail rather than pass.
+// Plain counting, which a brace inside a string or comment would throw off --
+// main.qml has none, and one would make the test that reads the block fail
+// rather than pass.
 QString braceBlock(const QString &text, qsizetype open)
 {
     int depth = 0;
@@ -169,8 +162,7 @@ QString braceBlock(const QString &text, qsizetype open)
     return {};
 }
 
-// `line` without its `//` comment, if it has one outside a "..." or '...'
-// string literal, so that a key named in a comment is not read as code.
+// Without its `//` comment, so that a key named in one is not read as code.
 QString withoutLineComment(const QString &line)
 {
     QChar quote;
@@ -191,7 +183,6 @@ QString withoutLineComment(const QString &line)
     return line;
 }
 
-// `text` with withoutLineComment() applied to each of its lines.
 QString withoutComments(const QString &text)
 {
     QStringList lines = text.split(QLatin1Char('\n'));
@@ -201,11 +192,9 @@ QString withoutComments(const QString &text)
     return lines.join(QLatin1Char('\n'));
 }
 
-// The bindings directly inside a `{ ... }` block of main.qml's, `indent`
-// spaces in (eight: one level into a block of the root's), by property
-// name: each runs from its `name:` line up to the next one, continuation
-// lines included. Comments are left out, whole line or trailing, through
-// withoutComments(), so that one naming a key cannot count as reading it.
+// By property name: each binding runs from its `name:` line up to the next
+// one, continuation lines included. `indent` is eight for one level into a
+// block of the root's.
 QHash<QString, QString> bindingsOf(const QString &block, int indent = 8)
 {
     const QRegularExpression bindingLine(QStringLiteral("^ {%1}([A-Za-z_][A-Za-z0-9_.]*):(.*)$").arg(indent));
@@ -223,26 +212,22 @@ QHash<QString, QString> bindingsOf(const QString &block, int indent = 8)
     return bindings;
 }
 
-// `text` with all its whitespace removed, so that a binding compares the
-// same however it is spaced or wrapped.
 QString compact(QString text)
 {
     static const QRegularExpression whitespace(QStringLiteral("\\s"));
     return text.remove(whitespace);
 }
 
-// DESIGN.md decision 78: the suffixes of the second line's keys, which
-// ThemePolicy.migrateConfiguration folds into the secondary lyric keys and
-// nothing reads after that. Their entries stay in main.xml for it.
+// DESIGN.md decision 78: only ThemePolicy.migrateConfiguration reads these
+// keys. Their entries stay in main.xml for it.
 QStringList legacySecondLineSuffixes()
 {
     return {QStringLiteral("ShowTranslation"), QStringLiteral("SecondLineSource"),
             QStringLiteral("SecondLineColorEnabled"), QStringLiteral("SecondLineColor")};
 }
 
-// A gettext catalogue's translations, keyed as gettext keys them: the
-// msgctxt, U+0004, then the msgid. Continuation lines are joined, escapes
-// are left as written, and only the first plural form is kept.
+// Keyed as gettext keys them: the msgctxt, U+0004, then the msgid. Only the
+// first plural form is kept.
 QHash<QString, QString> catalogueEntries(const QString &po)
 {
     QHash<QString, QString> entries;
@@ -338,16 +323,12 @@ private Q_SLOTS:
     }
 
     // Every key the QML side asks for has to be declared, or it reads as
-    // undefined at runtime with the same silence as a truncated schema.
-    // Covers Plasmoid.configuration.<key> and root.appletConfig.<key> in QML,
-    // configuration.<key> in ui/ JS files (TextPolicy.js takes the map as a
-    // parameter), and cfg_<key> property declarations in the config pages.
-    // A cfg_<key>Default declaration counts as declared when <key> is: the
-    // configuration map lists every key's default under that name, and the
-    // config dialog hands it to a page that declares it (DESIGN.md decision
-    // 78's switches compare against it). Deliberately not the reverse
-    // direction: a key can legitimately be read only through an indirect
-    // path this scan cannot see.
+    // undefined at runtime with the same silence as a truncated schema. A
+    // cfg_<key>Default declaration counts as declared when <key> is: the
+    // configuration map lists every key's default under that name (DESIGN.md
+    // decision 78's switches compare against it). Deliberately not the reverse
+    // direction: a key can legitimately be read only through an indirect path
+    // this scan cannot see.
     void everyReferencedKeyIsDeclared()
     {
         const QByteArray xml = readAll(schemaPath());
@@ -396,11 +377,9 @@ private Q_SLOTS:
 
     // DESIGN.md decision 76. The light set is read through keys built at run
     // time (AppearanceTheme.value(), the pages' sync), which the scan above
-    // cannot see, so ThemePolicy.js's table stands in for them: every suffix
-    // it lists needs its dark key, with the default the table gives for it,
-    // and a light key of the same type; and no light key may exist without a
-    // suffix in the table, except the ones decision 78 keeps for the
-    // migration alone (legacySecondLineEntries below).
+    // cannot see, so ThemePolicy.js's table stands in for them. The only light
+    // keys allowed without a suffix in the table are the ones decision 78
+    // keeps for the migration (legacySecondLineEntries below).
     void themeTableMatchesSchema()
     {
         const QHash<QString, SchemaEntry> entries = parsedEntries(readAll(schemaPath()));
@@ -459,13 +438,9 @@ private Q_SLOTS:
 
     // DESIGN.md decision 76's light defaults, derived from the dark ones so
     // that a light key whose default drifts is caught -- nothing else reads
-    // them, and every other test passes with any value there. Non-colour
-    // keys match their dark key, except that brightening is off (it fades
-    // towards opaque white, which on dark text makes the sung word the
-    // palest one) and so are the particles (decision 77: dark ink particles
-    // are no light). The plate is #99ffffff and both strokes #ccffffff; every
-    // other colour is the warm near-black #1f1b16 at the dark key's alpha,
-    // opaque when the dark key has none.
+    // them, and every other test passes with any value there. Brightening is
+    // off because it fades towards opaque white, which on dark text makes the
+    // sung word the palest one; the particles are off per decision 77.
     void lightDefaultsFollowTheDarkOnes()
     {
         const QHash<QString, SchemaEntry> entries = parsedEntries(readAll(schemaPath()));
@@ -498,13 +473,10 @@ private Q_SLOTS:
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join(QStringLiteral("\n  ")).prepend(QStringLiteral("\n  "))));
     }
 
-    // DESIGN.md decision 77's twelve keys, spelled out rather than derived:
-    // the two tests above take what they expect from ThemePolicy.js's table
-    // and the dark defaults, so a key dropped from both main.xml and the
-    // table, or a default moved in both, passes them. The particles are on
-    // in both dark sets and off in both light ones, the colour switch is off
-    // everywhere, and the colour defaults to the default of the one it
-    // replaces, the current word's, at full opacity.
+    // DESIGN.md decision 77's keys, spelled out rather than derived: the two
+    // tests above take what they expect from ThemePolicy.js's table and the
+    // dark defaults, so a key dropped from both main.xml and the table, or a
+    // default moved in both, passes them.
     void wordParticleEntries()
     {
         const QHash<QString, SchemaEntry> entries = parsedEntries(readAll(schemaPath()));
@@ -544,12 +516,8 @@ private Q_SLOTS:
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join(QStringLiteral("\n  ")).prepend(QStringLiteral("\n  "))));
     }
 
-    // DESIGN.md decision 78's keys in all four sets, spelled out for the
-    // reason wordParticleEntries gives. The source defaults to the old pair's
-    // default combination, translation on the desktop and none in a panel;
-    // the colour keys keep the old ones' defaults; the font is off, and its
-    // family, size and weight default to those of the main lyrics (34 px
-    // bold on the desktop, 16 px regular in a panel), light sets alike.
+    // DESIGN.md decision 78's keys, spelled out for the reason
+    // wordParticleEntries gives.
     void secondaryLyricEntries()
     {
         const QHash<QString, SchemaEntry> entries = parsedEntries(readAll(schemaPath()));
@@ -600,12 +568,9 @@ private Q_SLOTS:
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join(QStringLiteral("\n  ")).prepend(QStringLiteral("\n  "))));
     }
 
-    // DESIGN.md decision 80's four keys, spelled out for the reason
-    // wordParticleEntries gives: the next line is on and blurred 25% in both
-    // desktop sets. The panel has neither key in either set, and
-    // compactRepresentation binds neither property, so a panel keeps
-    // LyricsView's own showNextLine, false. mainReadsThemedKeysThroughItsTheme
-    // covers fullRepresentation's two bindings.
+    // DESIGN.md decision 80's keys, spelled out for the reason
+    // wordParticleEntries gives. mainReadsThemedKeysThroughItsTheme covers
+    // fullRepresentation's two bindings.
     void nextLineEntries()
     {
         const QHash<QString, SchemaEntry> entries = parsedEntries(readAll(schemaPath()));
@@ -661,19 +626,12 @@ private Q_SLOTS:
     }
 
     // DESIGN.md decision 81's key, spelled out for the reason
-    // wordParticleEntries gives: an Int of 2000 ms, declared between 0 and
-    // 5000. It is timing, not looks, so both sets share it -- no row in
-    // ThemePolicy.js's table and no desktopLight copy -- and a panel has
-    // none. main.qml gives it to its one LyricSource on the desktop alone,
-    // clamped there, because the applet reads the key unclamped as it loads.
-    // Measured with KConfig 6.30.0: a KConfigLoader built from a
-    // KConfigGroup, as libplasma builds it, returns an out of range value as
-    // stored until read() or load() is called. With libplasma 6.7.5 under
-    // plasmoidviewer, gdb saw neither called after
-    // Plasma::Applet::configScheme() built the loader; the disassembly of
-    // Plasma::Applet::configChanged() shows it calls load(), so the value is
-    // in range only once that has run. So the binding is pinned whole, clamp
-    // included.
+    // wordParticleEntries gives. The binding is pinned whole, clamp included,
+    // because the applet reads the key unclamped as it loads: a KConfigLoader
+    // built from a KConfigGroup, as libplasma builds it, returns an out of
+    // range value as stored until read() or load() is called (KConfig 6.30.0),
+    // and libplasma 6.7.5 calls load() from Plasma::Applet::configChanged(),
+    // not when configScheme() builds the loader.
     void leadInEntry()
     {
         const QHash<QString, SchemaEntry> entries = parsedEntries(readAll(schemaPath()));
@@ -756,17 +714,15 @@ private Q_SLOTS:
         QCOMPARE(checked, 16);
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join(QStringLiteral("\n  ")).prepend(QStringLiteral("\n  "))));
 
-        // And they are no themed key: the pages and main.qml never see them.
         for (const ThemedKey &row : themeTable()) {
             QVERIFY2(!legacySecondLineSuffixes().contains(row.suffix), qPrintable(row.suffix));
         }
     }
 
-    // DESIGN.md decision 78 words the secondary lyrics source's "None"
-    // 不显示, while the background and line transition rows' "None" stays
-    // 无, so the secondary one is a message of its own, told apart by its
-    // context. The QML suite runs untranslated, where every one of them
-    // reads "None", so this checks the source and the zh_CN catalogue.
+    // DESIGN.md decision 78 gives the secondary lyrics source a "None" of its
+    // own, told apart by its context. The QML suite runs untranslated, where
+    // every "None" reads the same, so this checks the source and the zh_CN
+    // catalogue.
     void secondaryLyricNoneIsAMessageOfItsOwn()
     {
         const QString context = QStringLiteral("@item:inlistbox secondary lyrics source");
@@ -791,18 +747,13 @@ private Q_SLOTS:
 
     // DESIGN.md decision 76, main.qml's side. main.qml is a PlasmoidItem the
     // QML suite cannot instantiate, and qmllint cannot tell one key name from
-    // another, so this reads its text. Each form factor has one
-    // AppearanceTheme, id <form>Theme, over Plasmoid.configuration and fed
-    // the root's plasmaStyleDark -- Kirigami.Theme reports the Plasma style
-    // only on an Item of the widget, which a QtObject is not -- mounted only
-    // while the root has a parent, and held still by the root's own
-    // onParentChanged, the one place the style's colour arrives without the
-    // style having changed; every
-    // value() call on it passes a literal suffix from that form's table; each
-    // representation reads every suffix of its own form and nothing from the
-    // other form's theme; and no themed key, dark or light, is read straight
-    // off Plasmoid.configuration, which would render that one set whatever
-    // the Plasma style.
+    // another, so this reads its text. Each AppearanceTheme is fed the root's
+    // plasmaStyleDark because Kirigami.Theme reports the Plasma style only on
+    // an Item of the widget, which a QtObject is not, and is held still by the
+    // root's own onParentChanged, the one place the style's colour arrives
+    // without the style having changed. A themed key read straight off
+    // Plasmoid.configuration would render that one set whatever the Plasma
+    // style.
     void mainReadsThemedKeysThroughItsTheme()
     {
         const QList<ThemedKey> table = themeTable();
@@ -876,9 +827,6 @@ private Q_SLOTS:
             }
         }
 
-        // The LyricsView property each themed key binds, both forms alike;
-        // the panel has neither the lift keys nor the next line's (DESIGN.md
-        // decision 80) and so no rows for them.
         const QHash<QString, QString> themedProperty = {
             {QStringLiteral("PlateMode"), QStringLiteral("plateMode")},
             {QStringLiteral("SolidColor"), QStringLiteral("solidColor")},
@@ -937,7 +885,6 @@ private Q_SLOTS:
                 problems << QStringLiteral("no complete \"%1\" block").arg(opening);
                 continue;
             }
-            // Comments left out, as in bindingsOf().
             QSet<QString> read;
             for (auto it = valueCall.globalMatch(withoutComments(block)); it.hasNext();) {
                 const auto call = it.next();
@@ -951,11 +898,10 @@ private Q_SLOTS:
                                     .arg(representation.property, representation.form, suffix);
                 }
             }
-            // Which property each key feeds. Reading every key somewhere is
-            // not enough: two keys swapped between two properties are still
-            // all read. So each key has to be read by the property this
-            // table names for it, and each property that reads a key has to
-            // read that key alone.
+            // Reading every key somewhere is not enough: two keys swapped
+            // between two properties are still all read. So each key has to be
+            // read by the property this table names for it, and each property
+            // that reads a key has to read that key alone.
             const QHash<QString, QString> bindings = bindingsOf(block);
             for (auto it = bindings.cbegin(); it != bindings.cend(); ++it) {
                 QStringList readHere;
@@ -989,11 +935,9 @@ private Q_SLOTS:
                 }
             }
             // DESIGN.md decision 78. Reading the right key is not enough for
-            // the secondary lyrics' family and weight: the family has to
-            // resolve as the lyric family does, and the weight has to snap
-            // onto the faces of that family -- not the lyric's -- in their
-            // own slant. So the whole right-hand side of each is pinned,
-            // whitespace aside, against the view's own id.
+            // the secondary lyrics' family and weight: the weight has to snap
+            // onto the faces of that family -- not the lyric's -- in their own
+            // slant. So the whole right-hand side of each is pinned.
             const QString view = bindings.value(QStringLiteral("id")).trimmed();
             if (view.isEmpty()) {
                 problems << QStringLiteral("%1 has no id").arg(representation.property);
@@ -1038,16 +982,12 @@ private Q_SLOTS:
         QVERIFY2(problems.isEmpty(), qPrintable(problems.join(QStringLiteral("\n  ")).prepend(QStringLiteral("\n  "))));
     }
 
-    // DESIGN.md decision 79, the context menu's side, which main.qml holds
-    // and so no QML test reaches. The three offset actions change this
-    // song's own offset alone, with the same text in either mode: all three
-    // are disabled without a current song and lyric reference
-    // (canAdjustOffset), and the reset one also while this song's own
-    // offset, trackOffsetMs, is 0, which its text shows. None reads the
-    // effective offsetMs, which in global mode includes the global offset,
-    // or globalOffsetEnabled. Any action that calls adjustOffset() or
+    // DESIGN.md decision 79, the context menu's side, which main.qml holds and
+    // so no QML test reaches. None of the offset actions may read the
+    // effective offsetMs, which in global mode includes the global offset, or
+    // globalOffsetEnabled. Any action that calls adjustOffset() or
     // resetOffset() counts as an offset action; each is told apart by its
-    // handler, and its text and enabled are pinned whole, whitespace aside.
+    // handler.
     void mainOffsetActionsReadTheTrackOffset()
     {
         const QString mainPath = packageDir + QStringLiteral("/contents/ui/main.qml");

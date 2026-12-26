@@ -32,9 +32,9 @@ provider 集成在 `providers/`，MPRIS 在 `daemon/`，歌词通过原子整首
 
 两个独立缺陷。
 
-**D1 — 该页忽略 Apply/OK，全部 15 个字段都不保存。**
+**D1 — 该页忽略 Apply/OK，全部字段都不保存。**
 `ConfigBackend.qml` 不是 kcfg 支撑的页面：`main.xml` 没有任何该页的键，
-页内 `cfg_` 引用数为 0（四个同级页分别是 64 / 63 / 15 / 1）。
+页内也没有 `cfg_` 引用。
 Plasma 为非 kcfg 页提供的钩子只有两个——`saveConfig()` 与 `unsavedChanges`，
 该页两个都没实现，唯一的写盘入口是页面自己的「保存服务设置」按钮
 （`ConfigBackend.qml:129-151`）。
@@ -58,20 +58,9 @@ QSettings 的 INI 后端把空列表序列化为 `order=@Invalid()`；
 `main.cpp:168-180` 构造出空的 `onlineProviders`，守护进程零在线源。
 `save()` 返回 `true`，界面报告保存成功。
 
-实测会塌成空值的输入（`save()` 均返回 `true`）：
-
-| 输入 | 结果 |
-| --- | --- |
-| `netease` 换行 `amll` | 正确 |
-| `netease, amll`（逗号同行） | **空** |
-| `netease -> amll` / `netease → amll` | **空** |
-| `- netease` / `1. netease` 等列表前缀 | **空** |
-| 行尾分号或逗号 | **空** |
-| 单独 CR（经典 Mac 换行） | **空** |
-| 清空字段 | **空** |
-| 仅空白 | **空** |
-| 显示名（`NetEase` / `AMLL TTML DB`） | 部分丢失 |
-| CRLF 粘贴 | 正确（`trimmed()` 会去掉 `\r`） |
+只有逐行写出内部 id（`netease` 换行 `amll`，CRLF 亦可）才能正确保存；逗号或箭头写在同一行、
+带列表前缀、行尾带标点、用单独 CR 换行、清空字段或只留空白都会塌成空值，
+填显示名（`NetEase` / `AMLL TTML DB`）则部分丢失。`save()` 一律返回 `true`。
 
 最可能的三个真实触发：INI 自身把列表渲染成逗号分隔
 （同一文件里 `[filter]` 段的 `platforms=netease, apple` 就是这个样子）；
@@ -118,11 +107,11 @@ blacklist=@Invalid()
 
 阻塞在 SQLite，且与切换无关：
 
-- `LyricSource::updateServiceHealth()` 每 **2000 ms** 执行一次
+- `LyricSource::updateServiceHealth()` 每 **2 秒**执行一次
   （`lyricsource.cpp:89,95`），在 plasmashell 的 GUI 线程上**开库两次**——
   一次在 `refreshGlobalOffsetCache()`，一次直接开（`lyricsource.cpp:249-276`）。
 - `LyricStore::open()` 调用 `executeSchema()`，后者**无条件执行 `BEGIN IMMEDIATE`**
-  （`core/store/lyricstore.cpp:75`），随后跑 8 条 `CREATE TABLE IF NOT EXISTS`
+  （`core/store/lyricstore.cpp:75`），随后跑全部 `CREATE TABLE IF NOT EXISTS`
   与列迁移探测。因此每一次 open 都取**写**锁并做完整 schema 工作。
 - 文件内没有任何 `setConnectOptions`，即未设 `QSQLITE_BUSY_TIMEOUT`，
   Qt QSQLITE 驱动的默认值 **5000 ms** 生效。
@@ -133,8 +122,7 @@ blacklist=@Invalid()
 绕过全部缓存与负缓存短路（`resolver.cpp:196,220,265,367`），
 每次切换都产生网络请求与对 `lyric`、`provider_fingerprint`、`provider_miss` 的写入
 （现在手动换源与恢复自动先用链首源已缓存的歌词，没有才重新查询；重新搜索跳过缓存，按搜索链重新查询，见 DESIGN.md 决策 54）。
-频繁切换使风暴持续，2 秒轮询反复落在被锁的库上。
-实测连续两次轮询分别阻塞 3037 ms 与 1233 ms。
+频繁切换使风暴持续，2 秒轮询反复落在被锁的库上，每次都可能阻塞数秒。
 
 因为那是 plasmashell 唯一的 GUI 线程，卡住的是整个面板与桌面，不只这一个部件。
 
@@ -172,8 +160,7 @@ MPRIS 的 `Position` 声明 `EmitsChangedSignal=false`，所以稳定播放中
 它只有资格承担前者。
 
 误差量 = 上次轮询时刻 − 上次锚点事件时刻，即**该曲自上次换曲或 seek 以来播放了多久**。
-锚点事件在 `(P₀, T₀)`，三十秒后缓存配对是 `(P₀+30s, T₀)`，
-发布后部件算出 `(P₀+30s) + (now − T₀) = P₀ + 60s`，正好重复计入三十秒。
+部件外推时又从旧锚点算起，于是这段时长被重复计入。
 这不是概率性的，而是与已播放时长成正比；只有紧接换曲之后切换才看起来正确。
 
 `publish` lambda（`daemon/src/main.cpp:253-259`）有五个调用点：
@@ -202,7 +189,7 @@ AMLL 索引在解析中刷新（`resolver.cpp:303-318`）。
 （`resolver.cpp:401` 搜索、`:437` 获取）**之后**重读缓存状态，
 此间又有若干次 1 秒轮询推进了 `positionUs` 而锚点未动。
 当时手动切换必走网络路径（`force` 跳过全部缓存短路），因此会发布两次，
-第二次误差 = 第一次误差 + ⌊延迟 / 1 秒⌋ 秒。
+第二次的误差还要加上这段网络延迟。
 
 指纹与 Position 跳变检测均未被牵涉，两者都不参与本次修改：
 `MprisPolicy::fingerprint()`（`mprispolicy.cpp:68-85`）以 `mediaSrc` 路径段或
@@ -248,7 +235,7 @@ AMLL 索引在解析中刷新（`resolver.cpp:303-318`）。
 | # | 决策 |
 | --- | --- |
 | Q9 | **快照带 `globalOffsetEnabled`，`offsetMs` 是守护进程算好的生效值**：全局偏移开启时为全局值 + 本曲值，关闭时只是本曲值；另带 `trackOffsetMs`（本曲值，右键菜单的重置项显示它）。生效偏移是守护进程本来就知道的东西（`main.cpp` 里的 `publish` lambda 每次写快照前都经 `snapshot.cpp` 的 `applyStoredOffsets()` 计算），两边各算一次是 bug 的温床。`lyric.offsetMs` 的语义见 DESIGN.md 决策 55、79 |
-| Q10 | **2 秒健康定时器保留，只做 pid 检测**（`lyricsource.cpp` 的 `processExists()`，即 `kill(pid, 0)`，无锁无阻塞）。守护进程被 kill 后快照文件仍在原地、`seq` 不再变，靠「多久没变算死」判断需要一个凭感觉的阈值，而 pid 检测是确定性的。间隔保持 2 秒：每轮只有一次 `kill(pid, 0)` 系统调用 |
+| Q10 | **2 秒健康定时器保留，只做 pid 检测**（`lyricsource.cpp` 的 `processExists()`，即 `kill(pid, 0)`，无锁无阻塞）。守护进程被 kill 后快照文件仍在原地、`seq` 不再变，靠「多久没变算死」判断需要一个凭感觉的阈值，而 pid 检测是确定性的 |
 | Q11 | **`ControlService` 提供 `AdjustOffset(expectedFingerprint, deltaMs)` 与 `ResetOffset(expectedFingerprint)`，只写当前歌曲的本曲偏移**：全局偏移开关开与关都一样，要求有当前歌曲、歌词引用且预期指纹与当前歌曲一致，写入后重新发布快照。用 delta 语义而非 `SetOffset(ms)`：后者要求部件基于快照旧值算目标值，两个实例同时点「+500ms」会丢掉一次调整。预期指纹与另外三个控制方法同形，挡住「指纹已变、用户其实在给上一首调偏移」。全局偏移值只在配置对话框里改（Q12）；配置对话框写本曲偏移用 `SetOffsetForTrack(provider, trackId, offsetMs)`，按歌词引用写绝对值，不校验当前指纹（引用本身指明了是哪首歌），细节见 DESIGN.md 决策 79 |
 | Q15 | **快照用 `lyric.switchingProvider` 表达「正在切换到某源」**，与 `temporaryFallback` 同构：`main.cpp` 的 `forceResolve`（换源、恢复自动与重新搜索共用）置上，Resolver 结束时无论成败都清掉。不能复用 `lyric.state == "searching"`：`forceResolve` 在有可留存旧歌词时保留 `state == "ok"` 继续显示旧歌词，而那正是最常见的情况（用户看着歌词想换源），此时 `searching` 根本不出现。也不用部件本地标志加超时（修复前的做法）：其 3 秒过期与控制调用的 3 秒 D-Bus 超时同量级，两个计时器互相赛跑 |
 
@@ -256,9 +243,9 @@ AMLL 索引在解析中刷新（`resolver.cpp:303-318`）。
 
 | # | 决策 |
 | --- | --- |
-| Q2 | **用可拖拽排序 + 勾选的列表取代自由文本框**，列表至少保留一个勾选的可见源。这不是外观改良：D2 之所以存在，是因为自由文本能表达系统无法表示的值；换成选择器后不存在「无法解析」的状态，修复前 `BackendConfig::save()` 里的静默过滤随之成为死代码并删除。用校验报错来修 D2 是治症状。不用两栏穿梭框（对四个源过重），不用逐位 ComboBox（源数量变化时会出现「同一源被选两次」的非法状态） |
-| Q3 | **勾选即启用，`providers/enabled` 保存启用集合，`providers/order` 保存全部源的顺序**；`providers/enabled` 缺失时等于 `providers/order` 里的源全部启用。多一个键换来「取消勾选不丢位置」，并与已有的 `filter/platforms` 集合型键风格一致。若让「未启用」等于「不在 order 里」，用户临时停用某源再打开时它会跑到末尾，正好破坏用户本来要调的顺序 |
-| Q4 | **源列表由守护进程经 D-Bus 提供，服务未运行时降级为静态列表并提示**。守护进程的 `AvailableProviders` 返回当前构建支持的全部源（包括未启用的），与 Resolver 的启用解析链分开，否则重启后被停用的源会从设置页消失、无法重新启用。`BackendConfig` 的配置读写只依赖 QSettings、不需要守护进程在线，所以是「能连上就用真实列表，连不上退回静态列表并显示服务未运行」；静态列表与守护进程的 `Config::builtInProviderOrder()` 保持一致。不在 C++ 侧建 provider 注册表：放 `core/` 不能带 QtDBus，放 `providers/` 又要被 `frontend/` 依赖 |
+| Q2 | **用可拖拽排序 + 勾选的列表取代自由文本框**，列表至少保留一个勾选的可见源。D2 之所以存在，是因为自由文本能表达系统无法表示的值；换成选择器后不存在「无法解析」的状态，修复前 `BackendConfig::save()` 里的静默过滤随之成为死代码并删除。用校验报错来修 D2 是治症状。不用两栏穿梭框（对四个源过重），不用逐位 ComboBox（源数量变化时会出现「同一源被选两次」的非法状态） |
+| Q3 | **勾选即启用，`providers/enabled` 保存启用集合，`providers/order` 保存全部源的顺序**；`providers/enabled` 缺失时等于 `providers/order` 里的源全部启用。若让「未启用」等于「不在 order 里」，用户临时停用某源再打开时它会跑到末尾，正好破坏用户本来要调的顺序 |
+| Q4 | **源列表由守护进程经 D-Bus 提供，服务未运行时降级为静态列表并提示**。守护进程的 `AvailableProviders` 返回当前构建支持的全部源（包括未启用的），与 Resolver 的启用解析链分开，否则重启后被停用的源会从设置页消失、无法重新启用。`BackendConfig` 的配置读写只依赖 QSettings、不需要守护进程在线；静态列表与守护进程的 `Config::builtInProviderOrder()` 保持一致。不在 C++ 侧建 provider 注册表：放 `core/` 不能带 QtDBus，放 `providers/` 又要被 `frontend/` 依赖 |
 | Q14 | **保留配置里不认识的 provider id，只是不装配它**。修复前写入侧与读取侧两份副本都静默丢弃不认识的 id：配置里只要有当前构建不装配的源，打开设置页保存一次，它就从顺序里永久消失。这种 id 来自手工编辑，或降级到旧版本后配置里留下的新版本才有的源。Q4 让列表来自守护进程，界面天然只显示可用源，真正的风险是保存动作删掉没显示的东西，所以新控件写回时把不认识的 id 原样带上，它在 `providers/order` 里的位置也不变 |
 | Q7 | **`Config::providerOrder()` 结果为空时回退内置默认顺序，并在 journal 写一行说明**；`Config::enabledProviderOrder()` 在启用集合选不中任何已排序的源时同样回退内置默认并记日志。零 provider 永远不是用户想要的状态——它等于功能完全消失，而且没有界面能表达这个意图。这样不需要迁移逻辑，也不需要区分「用户故意清空」与「被 bug 写坏」。不做「启动时删掉解析为空的键」：对一个从未发布的 bug 过重 |
 | Q5 | **保留单曲切换交互，并加「进行中」状态**：切换后菜单项变灰、显示正在从某源获取，期间不接受新的切换请求。这既是正确反馈，也给后端一个串行化点，但**不替代** Q8 的后端修复——UI 禁用只降低触发概率。不改成「试下一个源」：指定源是这个功能的主要价值 |
@@ -267,14 +254,14 @@ AMLL 索引在解析中刷新（`resolver.cpp:303-318`）。
 
 | # | 决策 |
 | --- | --- |
-| Q13 | **新增一个真正可搜索的本地源**，于是它名正言顺地可排序、可勾选。这是新功能，独立于三个 bug，计划排在最后一个提交（提交历史中排在第二，见第 7 节） |
+| Q13 | **新增一个真正可搜索的本地源**，与其他源一样可排序、可勾选。这是新功能，独立于三个 bug，计划排在最后一个提交（提交历史中排在第二，见第 7 节） |
 | Q17 | **歌词目录 + 音频文件同级 sidecar，两者都做**，先查 sidecar 再查歌词目录；sidecar 没有有效时间行时不遮蔽目录里的有效匹配。本地路径优先取有效的 `kde:mediaSrc`，没有时回退到标准 MPRIS 的 `xesam:url`，只影响查询输入，不改变指纹与曲目身份。两半分量不同：本项目主要场景是浏览器与 Cider 等流媒体，那些场景下 `mediaSrc` 是 `https://` URL、不存在本地音频文件，只有歌词目录能生效，因此它是必需的一半；sidecar 只对播放本地文件的用户有意义，但几乎免费（本地路径已在 `MprisState` 里，判断是否 `file://` 再拼 `.lrc` 即可） |
-| Q18 | **复用 `core/match/` 的 `Matcher`，歌词目录里文件的 `Candidate` 字段由 LRC ID 标签与文件名填充**（`[ti:]` `[ar:]` `[al:]` `[length:]`；缺标签时从 `<歌手> - <标题>` 形式的文件名取标题与歌手），`contentId` 存文件路径。只靠文件名最多得到标题与歌手，`scoreCandidate` 的 album 与 duration 两项永远不贡献分数，`chooseMatch` 只能在弱证据上判断；ID 标签是 LRC 格式标准的一部分，正好填上那两个字段，`LrcParser::parse()` 把它们放进 `ParsedLrc`。不做 `<artist> - <title>.lrc` 精确匹配：强迫用户遵守命名约定，且任何标点或本地化差异都会失配，而那正是 `normalizeSearchText` 与 `cleanArtists` 存在的理由。目录候选建成按 `cacheVersion()` 失效的内存索引，版本不变时复用，只把排名前 50 的交给 Resolver 复核。sidecar 由路径确定关联，候选字段直接取播放器给的元数据，不用文件里可能抄自别处的标签 |
-| Q19 | **内置默认顺序为 `{local, netease, amll, qq}`；既有顺序缺 `local` 时，读取时把它前置**（守护进程的 `Config::providerOrder()` 与设置页的 `BackendConfig::load()` 都这样做；v0.3.0 之前的配置没有 `providers/enabled`，`local` 因此随之启用）。本地命中零网络、零失败模式，排在网络源之后意味着有本地文件的用户还要先等网易云。若把既有两项配置理解成「local 未启用」，所有升级用户都会静默地拿不到这个功能；而 `local` 是**新识别**的 id，「配置里没有」无法区分「用户故意禁用」与「配置比代码旧」，所以必须显式选一个。Q7 的内置兜底默认值与此相同。`qq` 排在默认顺序末尾（DESIGN.md 决策 68），不自动加入既有顺序：守护进程在既有顺序里找不到它就不装配，设置页把它追加在列表末尾，已保存过启用集合的配置里它未勾选 |
+| Q18 | **复用 `core/match/` 的 `Matcher`，歌词目录里文件的 `Candidate` 字段由 LRC ID 标签与文件名填充**（`[ti:]` `[ar:]` `[al:]` `[length:]`；缺标签时从 `<歌手> - <标题>` 形式的文件名取标题与歌手），`contentId` 存文件路径。只靠文件名最多得到标题与歌手，`scoreCandidate` 的 album 与 duration 两项永远不贡献分数，`chooseMatch` 只能在弱证据上判断；ID 标签是 LRC 格式标准的一部分，正好填上那两个字段，`LrcParser::parse()` 把它们放进 `ParsedLrc`。不做 `<artist> - <title>.lrc` 精确匹配：强迫用户遵守命名约定，且任何标点或本地化差异都会失配，而那正是 `normalizeSearchText` 与 `cleanArtists` 存在的理由。目录候选建成按 `cacheVersion()` 失效的内存索引，版本不变时复用，只把排名靠前的交给 Resolver 复核。sidecar 由路径确定关联，候选字段直接取播放器给的元数据，不用文件里可能抄自别处的标签 |
+| Q19 | **内置默认顺序为 `{local, netease, amll, qq}`；既有顺序缺 `local` 时，读取时把它前置**（守护进程的 `Config::providerOrder()` 与设置页的 `BackendConfig::load()` 都这样做；v0.3.0 之前的配置没有 `providers/enabled`，`local` 因此随之启用）。本地命中零网络、零失败模式，排在网络源之后意味着有本地文件的用户还要先等网易云。若把既有两项配置理解成「local 未启用」，所有升级用户都会静默地拿不到这个功能；而 `local` 是**新识别**的 id，「配置里没有」无法区分「用户故意禁用」与「配置比代码旧」，所以必须显式选一个。`qq` 不自动加入既有顺序（DESIGN.md 决策 68） |
 | Q20 | **本地源参与负缓存（查询本地音频时除外，见 Q23），`cacheVersion()` 返回歌词目录状态**：由目录路径、可读 `.lrc` 的数量以及每个文件的相对路径、大小和修改时间算出的哈希，目录一变所有本地 miss 立即失效。`Provider::cacheVersion()` 就是为这件事设计的（见 `providers/provider.h` 中它的注释），AMLL 也在用（`AmllProvider::cacheVersion()`）。要紧的是失败模式：用户放入新 `.lrc` 后下一轮就能命中。完全不参与等于永久重复扫描；用短 TTL 则需要一个凭感觉的值，且 TTL 选多长都答不对「刚放进去的文件多久生效」 |
 | Q23 | **查询本地音频时，本地源的失败不写负缓存行**：查询的本地路径是 `file://` 时，本地源返回的 `ProviderSearchResult::cacheableMiss` 为假，搜索、获取、空歌词和过滤后为空这几条失败路径一律不记 provider miss，不论有没有找到 sidecar。`Provider::cacheVersion()` 的签名是 `virtual QString cacheVersion() const`，provider 级别、与请求无关，而 sidecar 位置每首歌都不同。若负缓存行按歌词目录状态盖版本，用户把 `.lrc` 放到音频文件旁边、或原地修好损坏的 sidecar 后，歌词目录状态未变、负缓存仍有效、新文件被忽略——正是 Q20 想避免的失败模式从 sidecar 一半漏出。本决策让两半各自保住正确的失败模式，代价是播放本地文件时本地源每次解析都要重新查 sidecar 并在内存索引里重新匹配，且只在查询路径为 `file://` 时发生 |
-| Q21 | **把 `overrideFor` 从 `Provider` 接口移除，改为 Resolver 的独立步骤**：`Resolver::overridden()` 在读缓存正文之前调用覆盖读取器。它原是一个只有单个子类实现的虚函数，而修复前的 `Resolver::overridden()` 要遍历所有 provider 去找它，是一个钩子伪装成 provider 能力。（设计访谈中曾建议不要在新增 provider 的同批提交里改 `Provider` 接口，用户选择一并改掉。） |
-| Q22 | **覆盖文件的读取器 `LyricOverrideStore` 放 `core/store/`，与 `LyricStore` 并列**，`Resolver` 调用它。覆盖目录与 `LyricStore` 是同一类东西——按 `TrackRef` 键控的用户自有数据。内联进 `resolver.cpp` 会把文件 IO 与路径配置塞进编排层，测试它就得先备好 store 与整条 provider 链；而原先 `providers/tests/tst_localprovider.cpp` 里的覆盖测试搬到 `core/tests/tst_lyricoverridestore.cpp` 几乎不用改。不在 `providers/` 下为一个明确「不是 provider」的东西开目录 |
+| Q21 | **把 `overrideFor` 从 `Provider` 接口移除，改为 Resolver 的独立步骤**：`Resolver::overridden()` 在读缓存正文之前调用覆盖读取器。它原是一个只有单个子类实现的虚函数，而修复前的 `Resolver::overridden()` 要遍历所有 provider 去找它，是一个钩子伪装成 provider 能力 |
+| Q22 | **覆盖文件的读取器 `LyricOverrideStore` 放 `core/store/`，与 `LyricStore` 并列**，`Resolver` 调用它。覆盖目录与 `LyricStore` 是同一类东西——按 `TrackRef` 键控的用户自有数据。内联进 `resolver.cpp` 会把文件 IO 与路径配置塞进编排层，测试它就得先备好 store 与整条 provider 链。不在 `providers/` 下为一个明确「不是 provider」的东西开目录 |
 
 ### 验证与文档
 
@@ -282,7 +269,7 @@ AMLL 索引在解析中刷新（`resolver.cpp:303-318`）。
 | --- | --- |
 | Q6 | **单元测试 + 可在 CI 跑的压力测试 + asan/lsan**。三个问题的要求不同：问题 3 已可确定性单测（假时钟推进 → 轮询 → 无锚点事件下发布），不需要真实 Plasma 会话；问题 2 依赖写锁竞争窗口，手动验证一个「大概率」发生的问题恰恰会给出假阴性，必须有压力测试；问题 1 是纯往返测试 |
 | Q24 | **`players/blacklist` 与 `filter/musicUrlPrefixes` 用伴生布尔键表示「显式设为空」**（`players/blacklistEmpty`、`filter/musicUrlPrefixesEmpty`），解决 D4 中 `@Invalid()` 遮蔽默认值的问题。这两个字段「空」是合法意图，因此不能套用 Q7 的读取侧回退；而 INI 里的 `@Invalid()` 无法区分「用户存了空列表」与「值损坏或从未写入」，所以不靠值本身区分。读取优先级是「键的有效值 > 伴生键 > 内置默认」；保存空列表时删除键本身并把伴生键设为真，不再写出 `@Invalid()`。字面上仍是 `@Invalid()` 的旧值迁移一次：这两个键迁成「未设置」，内置默认恢复生效（kdeconnect 重新被忽略）。同类的 `filter/platforms` 用同一机制（`filter/platformsEmpty`），但旧值迁成「明确的空」。`providers/order` 与 `providers/enabled` 仍按 Q7 回退、不加伴生键，写入侧同样不再产生 `@Invalid()`。机制在 `core/config/stringlistsetting.{h,cpp}`，理由与边界见 DESIGN.md 决策 67 |
-| Q16 | **写三条针对已发布版本的 Fixed，并改写当时 `未发布` 段（后来的 v0.3.0 节）的 Added 文案**。问题 2 的病根随 `v0.2.2` 的「全局歌词进度调整」进来（「改动立即对所有桌面歌词部件生效」就是靠那个 2 秒轮询实现的）；问题 3 的病根更早，且在 `v0.2.3` 的「网易云全链路异步」之后已可观测——站点 4（异步歌词到达）成为不重锚的发布路径，已发布版本里的症状是「歌词加载完成的瞬间进度偏移约等于取词耗时」，量级 1–3 秒；问题 1 中旧字段（网易云地址、超时、黑名单等）的 Apply/OK 失效同样是已发布缺陷。修复条目只写症状、不写内部实现（写法规则见 `docs/RELEASE.md`），症状必须是上一个发布版本的用户真实经历过的，因此不提「切换歌词源」。全部不写会让装着 v0.2.3 的用户在发布说明里找不到自己遇到的面板卡顿被修了 |
+| Q16 | **写三条针对已发布版本的 Fixed，并改写当时 `未发布` 段（后来的 v0.3.0 节）的 Added 文案**。问题 2 的病根随 `v0.2.2` 的「全局歌词进度调整」进来（「改动立即对所有桌面歌词部件生效」就是靠那个 2 秒轮询实现的）；问题 3 的病根更早，且在 `v0.2.3` 的「网易云全链路异步」之后已可观测——站点 4（异步歌词到达）成为不重锚的发布路径，已发布版本里的症状是「歌词加载完成的瞬间进度偏移约等于取词耗时」；问题 1 中旧字段（网易云地址、超时、黑名单等）的 Apply/OK 失效同样是已发布缺陷。修复条目只写症状、不写内部实现（写法规则见 `docs/RELEASE.md`），症状必须是上一个发布版本的用户真实经历过的，因此不提「切换歌词源」。全部不写会让装着 v0.2.3 的用户在发布说明里找不到自己遇到的面板卡顿被修了 |
 
 ## 3. 修复前的代码与需要调整的接缝
 
@@ -384,7 +371,7 @@ AMLL 索引在解析中刷新（`resolver.cpp:303-318`）。
 
 - [x] 修改任一字段后按 Apply 或 OK，改动落盘；不再依赖页面自己的保存按钮。
 - [x] 往返测试覆盖顺序与启用集合，含取消勾选再勾回不丢位置。
-- [x] 曾使 `order` 塌成空值的输入（见 1.1 表格）在新控件下无法产生。
+- [x] 曾使 `order` 塌成空值的输入（见 1.1）在新控件下无法产生。
 - [x] `providers/order` 为 `@Invalid()` 或空时，`Config::providerOrder()`
       回退内置默认并写 journal。
 - [x] 配置中存在未编译或不认识的 provider id 时，保存后该 id 仍在文件里。
@@ -454,8 +441,8 @@ sidecar 后增/原地修复均有自动化覆盖。普通 MPRIS 播放器没有 
 到标准 `xesam:url`，不触碰既有指纹和身份判定。
 
 之后的修正进一步为本地歌词目录建立按 `cacheVersion()` 失效的递归内存索引，只收录可读且含
-有效时间行的 `.lrc`，每次 provider 尝试只扫描一次目录状态，并把交给 Resolver 的候选限制为
-前 50 条；损坏 sidecar 会继续查询目录。全局偏移恢复无当前歌曲时的部件菜单调整
+有效时间行的 `.lrc`，每次 provider 尝试只扫描一次目录状态，并只把排名靠前的候选交给
+Resolver；损坏 sidecar 会继续查询目录。全局偏移恢复无当前歌曲时的部件菜单调整
 （现在右键菜单只改本曲偏移，两种模式都要求有当前歌曲，见 DESIGN.md 决策 79），
 设置页刷新只重发当前指纹对应的快照。D-Bus 压力测试拆为可直接发现的
 `allMethodsCompleteUnderConcurrentDbusLoad()`。

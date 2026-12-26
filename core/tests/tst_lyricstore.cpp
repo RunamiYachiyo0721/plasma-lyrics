@@ -355,8 +355,8 @@ private Q_SLOTS:
         QCOMPARE(store.globalOffsetMs(), -10000);
     }
 
-    // DESIGN.md decision 79: the per-track offset shares the global one's
-    // +-10000 ms invariant, on every write path.
+    // DESIGN.md decision 79: the per-track offset is clamped like the global
+    // one, on every write path.
     void trackOffsetClamping()
     {
         QTemporaryDir directory;
@@ -606,7 +606,6 @@ private Q_SLOTS:
         QCOMPARE(sql(path, QStringLiteral("SELECT count(*) FROM provider_miss")),
                  QStringList({QStringLiteral("1")}));
 
-        // A different marker is a different purge.
         const auto other = store.purgeWordLevelLyricsOnce(
             {.marker = QStringLiteral("migration/test-purge-2"), .provider = QStringLiteral("qq"),
              .emptyMissReason = QStringLiteral("empty")});

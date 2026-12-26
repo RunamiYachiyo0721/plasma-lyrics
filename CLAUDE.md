@@ -8,23 +8,25 @@ snapshot except for explicit user configuration such as per-track offsets.
 Edit `docs/DESIGN.md` and the plan documents (`docs/MULTI_PROVIDER_PLAN.md`,
 `docs/SOURCE_FIXES_PLAN.md`) in place: rewrite the text so it states the
 current decision, with no revision markers, version history or reviewer
-credits. That strips process, never conclusions: every rationale, known
-cost and measurement (with the conditions it was taken under) stays, and a
-rejected alternative someone may propose again keeps one line, "not X,
-because Y". Decision numbers stay fixed: code comments cite them as
-`DESIGN.md decision NN`, so a rewrite never renumbers, merges or deletes a
-decision row. In the plan documents, descriptions of behaviour (rules,
-interfaces, configuration, defaults, source order) follow the current code
-and DESIGN.md, while background, root-cause analysis, implementation steps
-and acceptance records are history and stay; there, only a stale time-bound
-statement becomes a fact ("not released yet" becomes "released in v0.3.0").
+credits. Conclusions and their rationale stay, known costs included;
+measurement data and the derivation behind a conclusion are not written into
+the documents. A rejected design or architecture alternative someone may
+propose again keeps one line, "not X, because Y"; the choice of a name, a
+wording or a translation gets no such line. Decision numbers stay fixed:
+code comments cite them as `DESIGN.md decision NN`, so a rewrite never
+renumbers, merges or deletes a decision row. In the plan documents,
+descriptions of behaviour (rules, interfaces, configuration, defaults, source
+order) follow the current code and DESIGN.md, while background, root-cause
+analysis, implementation steps and acceptance records are history and stay;
+there, only a stale time-bound statement becomes a fact ("not released yet"
+becomes "released in v0.3.0").
 
 A change of behaviour updates DESIGN.md together with every plan document
 that describes the same behaviour; where they disagree, DESIGN.md wins.
 Documents cite this repository's code by file and symbol name
 (`lyricsource.cpp`'s `canAdjustOffset()`), not by line number; only a
 passage describing code as it stood at a named commit keeps that commit's
-line numbers. Upstream source cited as measured evidence (Plasma, KSvg,
+line numbers. Upstream source cited as evidence (Plasma, KSvg,
 Kirigami, Qt -- e.g. `AppletConfiguration.qml:51-56`) is pinned to the
 version it was read from, so it keeps both that version and its line
 numbers.
@@ -69,19 +71,15 @@ set, and ctest collects output through a pipe -- so under a ctest run
 without a controlling terminal, such as an agent's shell, it routes the
 warning through `sd_journal_send()` into the developer's real journal. That call
 looks at neither `DBUS_SESSION_BUS_ADDRESS` nor the XDG directories, so no
-process-level isolation can intercept it; a full `ctest` run used to leave ~25
-entries behind. The same applies when running a test binary directly instead of
-through ctest -- set the variable yourself. Rationale also recorded in
-`core/tests/CMakeLists.txt`.
+process-level isolation can intercept it. The same applies when running a
+test binary directly instead of through ctest -- set the variable yourself.
+Rationale also recorded in `core/tests/CMakeLists.txt`.
 
 Exception: `appstreamtest` needs no `ENVIRONMENT`. It is not one of this
 repo's `add_test` calls -- ECM adds it in
 `/usr/share/ECM/kde-modules/KDECMakeSettings.cmake`, and its command is
-`cmake -P appstreamtest.cmake`, which runs no Qt binary at all (confirmed:
-in a build directory that has never been installed from -- which is what CI
-always has -- its only output is "Not installed yet, skipping"; a directory
-that has been installed from takes a different branch and prints nothing).
-The `sd_journal_send()` rationale above does not apply to it either way.
+`cmake -P appstreamtest.cmake`, which runs no Qt binary at all, so the
+`sd_journal_send()` rationale above does not apply to it.
 
 A test that calls `QStandardPaths::setTestModeEnabled(true)` must also carry
 `HOME=${PLASMA_LYRICS_TEST_HOME}` in the same `ENVIRONMENT` list (the
@@ -99,9 +97,7 @@ any signal death, so the test loses nothing. A core-dumping signal is piped
 by the kernel to `systemd-coredump` on every run, which stores a core, writes
 several journal entries and on Plasma also launches
 `drkonqi-coredump-processor`; `RLIMIT_CORE=0` in the child only drops the
-core file, the journal and DrKonqi traffic stay (confirmed: before
-`tst_backendconfig` switched to `SIGKILL` it left 832 `coredumpctl` entries
-in two weeks).
+core file, the journal and DrKonqi traffic stay.
 
 Commit messages are in Chinese with an English Conventional Commits prefix:
 `type(scope): 中文主题`, where type is one of feat / fix / perf / docs /
@@ -125,8 +121,7 @@ pushing to AUR, or changing `packaging/aur/`.
 
 ## Agent team workflow
 
-Every agent in this workflow -- `dev`, `qa-1`, `qa-2` and `qa-f` -- runs
-on opus.
+Every agent in this workflow -- `dev` and `qa` -- runs on opus.
 
 Sizeable features are split by the lead into independent tasks with
 disjoint file sets. Groundwork that several tasks depend on is written by
@@ -152,27 +147,22 @@ re-review it moves its own worktree to the new head with
 `git checkout --detach feat/<name>`. The lead removes the QA worktrees
 together with the task worktrees when the feature is done.
 
-Each task then passes two reviews in order, each by a fresh agent assigned
-to that task alone:
+Each task then passes one review by a fresh `qa` agent assigned to that task
+alone: when the dev reports done, the task's `qa` reviews its branch.
+Findings go back to that task's dev, and `qa` re-reviews the fix until it
+passes.
 
-1. When the dev reports done, the task's `qa-1` reviews its branch.
-   Findings go back to that task's dev, and `qa-1` re-reviews the fix until
-   it passes.
-2. After `qa-1` passes, the task's `qa-2` reviews the same branch
-   independently -- it is not given `qa-1`'s findings or verdict. Findings
-   again go back to the dev, and `qa-2` re-reviews until it passes.
-
-When every task has passed `qa-2`, the lead merges the branches into one
+When every task has passed `qa`, the lead merges the branches into one
 integration branch, re-verifies the whole tree itself (`git status
---short`, full `git diff --stat` against `main`, build, ctest, qmllint),
-then hands the full diff against `main` to a `qa-f` agent for the final
-review. Findings go back to the responsible dev, and `qa-f` re-reviews the
-fix; the feature is done only when `qa-f` reports no findings. Only then
-does the lead merge into `main` and remove the worktrees and merged
-branches. QA agents report findings and never fix code themselves.
+--short`, full `git diff --stat` against `main`, build, ctest, qmllint).
+Problems found there go back to the responsible dev, and the lead
+re-verifies the fix; the feature is done only when this verification is
+clean. Only then does the lead merge into `main` and remove the worktrees
+and merged branches. QA agents report findings and never fix code
+themselves.
 
 When a dev merges the integration branch into its own branch (for example
-to fix `qa-f` findings on the integrated tree), the merge subject names
+to fix problems found on the integrated tree), the merge subject names
 what came in, such as
 `merge(外观): 字体目录分支合入集成分支的渲染与设置页改动`, never a bare
 "同步集成分支".

@@ -22,11 +22,9 @@ class WordSynthesisTest : public QObject
     Q_OBJECT
 
 private Q_SLOTS:
-    // Pinned per the task brief: QChar::isSpace() must already cover the
-    // full-width space (4.49% of the corpus's lines) and NBSP (0.44%) for
-    // the "whitespace never becomes its own token" rule below to actually
-    // catch them, rather than letting either slip through as a one-char CJK
-    // or Latin token of its own.
+    // QChar::isSpace() must cover the full-width space and NBSP for the
+    // "whitespace never becomes its own token" rule below to actually catch
+    // them, rather than letting either slip through as a token of its own.
     void qCharIsSpaceCoversFullwidthAndNbsp()
     {
         QVERIFY(QChar(0x3000).isSpace()); // IDEOGRAPHIC SPACE
@@ -60,7 +58,6 @@ private Q_SLOTS:
     void cjkAndLatinMixInOneLine()
     {
         const auto words = synthesizeWords(makeLine(QStringLiteral("我 love 你"), 0, 700));
-        // "我 " (2 chars) + "love " (5) + "你" (1) = 8 total weight, 3 tokens.
         QCOMPARE(words.size(), 3);
         QCOMPARE(words.at(0).text, QStringLiteral("我 "));
         QCOMPARE(words.at(1).text, QStringLiteral("love "));
@@ -74,10 +71,8 @@ private Q_SLOTS:
         for (const auto &word : words) {
             texts << word.text;
         }
-        // "up!" and "mean?" keep their trailing punctuation glued to the same
-        // token instead of splitting the exclamation/question mark off on
-        // its own -- there is no whitespace between the letter and the mark
-        // to trigger a boundary.
+        // No whitespace between the letter and the mark, so nothing triggers
+        // a boundary.
         QVERIFY(texts.contains(QStringLiteral("up! ")));
         QVERIFY(texts.contains(QStringLiteral("mean?")));
     }
@@ -109,8 +104,7 @@ private Q_SLOTS:
     void fullwidthIdeographicSpaceNeverBecomesItsOwnToken()
     {
         // Every character here is CJK and so is its own token; the point is
-        // that U+3000 never becomes a *fifth*, standalone token -- it is
-        // folded onto "好"'s tail instead.
+        // that U+3000 never becomes a *fifth*, standalone token.
         const QString text = QStringLiteral("你好　世界");
         const auto words = synthesizeWords(makeLine(text, 0, 400));
         QCOMPARE(words.size(), 4);
@@ -122,8 +116,7 @@ private Q_SLOTS:
 
     void nbspNeverBecomesItsOwnToken()
     {
-        // NBSP still closes the run it follows (same as any other
-        // whitespace, per the "累积...遇到空白...收口" rule) -- it just
+        // NBSP closes the run it follows, the same as any other whitespace, but
         // never becomes a token by itself: it rides on "a"'s tail instead of
         // splitting into its own entry between "a" and "b".
         const QString text = QStringLiteral("a b");
@@ -133,9 +126,8 @@ private Q_SLOTS:
         QCOMPARE(words.at(1).text, QStringLiteral("b"));
     }
 
-    // Defensive case from the spec: 0 lines of the verified corpus start
-    // with whitespace, but the rule ("fold into the head of the next token")
-    // has to hold if one ever does.
+    // Defensive: no recorded lyric starts with whitespace, but the rule ("fold
+    // into the head of the next token") has to hold if one ever does.
     void leadingWhitespaceFoldsIntoTheFirstToken()
     {
         const auto words = synthesizeWords(makeLine(QStringLiteral("  hi"), 0, 400));
@@ -145,9 +137,8 @@ private Q_SLOTS:
 
     void prefixSumHasNoAccumulatedRoundingErrorAndTokensMeetHeadToTail()
     {
-        // 7 CJK characters, each its own one-weight token, over a duration
-        // that does not divide evenly by 7 (100 / 7 is not an integer) --
-        // the classic case where naive per-token duration division drifts
+        // Seven one-weight tokens over a duration that does not divide evenly by
+        // 7 -- the classic case where naive per-token duration division drifts
         // the end away from line.endMs.
         const auto words = synthesizeWords(makeLine(QStringLiteral("一二三四五六七"), 1000, 1100));
         QCOMPARE(words.size(), 7);

@@ -58,11 +58,8 @@ Kirigami.ScrollablePage {
     property string cfg_desktopTrackInfoStrokeColor
     property string cfg_desktopTrackInfoOverflow
 
-    // DESIGN.md decision 76: the mode that picks one of the two sets, and
-    // the light copy of every key ThemePolicy.themedSuffixes("desktop")
-    // lists; the keys above with those suffixes are the dark copies. One
-    // property per key, as for the dark set: the config dialog loads and
-    // saves only the cfg_ properties a page declares.
+    // DESIGN.md decision 76. One property per key, as for the dark set: the
+    // config dialog loads and saves only the cfg_ properties a page declares.
     property string cfg_desktopThemeMode
     property string cfg_desktopLightPlateMode
     property string cfg_desktopLightSolidColor
@@ -103,12 +100,10 @@ Kirigami.ScrollablePage {
     property bool cfg_desktopLightTrackInfoStroke
     property string cfg_desktopLightTrackInfoStrokeColor
 
-    // The defaults of the keys a secondary lyrics switch compares against
-    // before it copies the main lyrics' values in (DESIGN.md decision 78),
-    // one per set. Plasma's configuration map lists each key's default
-    // beside it as <key>Default, and the config dialog hands a page every
-    // entry of that map it declares a cfg_ property for, these included;
-    // themed() reads the one of the set on screen. Nothing writes them.
+    // The defaults the secondary lyrics switches compare against (DESIGN.md
+    // decision 78). Plasma's configuration map lists each key's default beside
+    // it as <key>Default, and the config dialog hands a page every entry of
+    // that map it declares a cfg_ property for.
     property string cfg_desktopSecondaryLyricColorDefault
     property string cfg_desktopSecondaryLyricFontFamilyDefault
     property int cfg_desktopSecondaryLyricFontSizeDefault
@@ -126,23 +121,17 @@ Kirigami.ScrollablePage {
     property string cfg_desktopLightWordActiveColorDefault
     property string cfg_desktopLightWordSungColorDefault
 
-    // Whether the Plasma style is dark, which "Follow system" follows
-    // (DESIGN.md decision 76). Read once as the page opens, and from
-    // PlasmaStyle rather than Kirigami.Theme: in this dialog Kirigami.Theme
-    // reports the colour scheme. A property of the page so the tests can
-    // set it instead of reading the plasmarc of the machine they run on.
+    // DESIGN.md decision 76. From PlasmaStyle rather than Kirigami.Theme: in
+    // this dialog Kirigami.Theme reports the colour scheme. A property of the
+    // page so the tests can set it instead of reading the plasmarc of the
+    // machine they run on.
     property bool styleDark: PlasmaStyle.isDark()
 
-    // The set the tabs show and edit. AppearanceSection reads and writes it
-    // through these two: themed("TextColor") is cfg_desktopTextColor on the
-    // Dark tab and cfg_desktopLightTextColor on the Light tab. A property
-    // looked up by name is a binding dependency like any other, so a
-    // binding over themed() follows both the tab and the key.
+    // The set the tabs show and edit. A property looked up by name is a binding
+    // dependency like any other, so a binding over themed() follows both the
+    // tab and the key.
     readonly property bool editingDark: themeTabs.editingDark
     readonly property string editingPrefix: "cfg_" + ThemePolicy.keyPrefix("desktop", page.editingDark)
-    // Whether the tab on screen is the set the widget renders with, which
-    // decides whether a font pick writes the shared track-info weight (see
-    // AppearanceSection's editLyricFamily).
     readonly property bool editingSetInEffect: page.editingDark === themeTabs.darkInEffect
 
     function themed(suffix) {
@@ -153,9 +142,7 @@ Kirigami.ScrollablePage {
         page[page.editingPrefix + suffix] = value;
     }
 
-    // Copies every key of the set `dark` names over the other set. Only the
-    // values the dialog holds change; Apply or OK saves them like any other
-    // edit. ThemeTabs calls this once the user confirms.
+    // Copies every key of the set `dark` names over the other set.
     function syncFrom(dark) {
         const from = "cfg_" + ThemePolicy.keyPrefix("desktop", dark);
         const to = "cfg_" + ThemePolicy.keyPrefix("desktop", !dark);
@@ -164,12 +151,8 @@ Kirigami.ScrollablePage {
         }
     }
 
-    // The families the lyrics and the track info render in, for the weight
-    // rows of AppearanceSection and TrackInfoSection. Computed here, from the
-    // plain cfg_ properties above, rather than inside either section: see
-    // AppearanceSection's lyricEffectiveFamily. The lyric font is the one of
-    // the set on screen, and so is the track info's "Same as lyrics", and
-    // the secondary lyrics' own font (DESIGN.md decision 78).
+    // Computed here rather than inside either section: see AppearanceSection's
+    // lyricEffectiveFamily.
     readonly property string lyricFamily: FontPolicy.lyricFamily(FontCatalog,
         page.themed("FontFamily"), Kirigami.Theme.defaultFont.family)
     readonly property string secondaryLyricFamily: FontPolicy.lyricFamily(FontCatalog,
@@ -178,13 +161,7 @@ Kirigami.ScrollablePage {
         page.cfg_desktopTrackInfoFontSameAsLyrics, page.cfg_desktopTrackInfoFontFamily,
         page.lyricFamily, Kirigami.Theme.defaultFont.family)
 
-    // DESIGN.md decisions 40 and 81. Plain top-level properties rather than
-    // the hidden-control-plus-alias dance the appearance keys above need:
-    // those exist only because their actual SpinBox/CheckBox lives one
-    // component down, inside AppearanceSection or TrackInfoSection, and a
-    // page-level "cfg_" property has to bind to it somehow. These five have
-    // no such child component to reach into -- the behaviour FormLayout below
-    // is declared right here -- so a plain property is the whole story.
+    // DESIGN.md decisions 40 and 81.
     property int cfg_desktopLeadInMs
     property bool cfg_desktopAutoHide
     property int cfg_desktopHideDelaySec
@@ -195,11 +172,9 @@ Kirigami.ScrollablePage {
         width: parent.width
         spacing: Kirigami.Units.largeSpacing
 
-        // DESIGN.md decision 18: the frontend keys are per-instance, and
-        // nothing in the dialog said so. Two widgets out at once is a
-        // supported arrangement (DESIGN.md section 2.1), and the tabs that do
-        // reach every widget ("Global settings", "Lyrics Service") say so in
-        // their own banners, which made the silence here read as "shared".
+        // DESIGN.md decision 18: the frontend keys are per-instance. The tabs
+        // that do reach every widget say so in their own banners, so silence
+        // here would read as "shared".
         Kirigami.InlineMessage {
             Layout.fillWidth: true
             visible: true
@@ -232,7 +207,6 @@ Kirigami.ScrollablePage {
                 fontWeight: page.themed("FontWeight")
                 overflowMode: page.themed("Overflow")
                 animationMode: page.themed("Animation")
-                // DESIGN.md decision 80: the desktop has the next line.
                 nextLineSupported: true
                 showNextLine: page.themed("ShowNextLine")
                 nextLineBlurPercent: page.themed("NextLineBlur")
@@ -317,7 +291,6 @@ Kirigami.ScrollablePage {
                 onTrackInfoColorEdited: value => page.editThemed("TrackInfoColor", value)
                 onTrackInfoStrokeEnabledEdited: value => page.editThemed("TrackInfoStroke", value)
                 onTrackInfoStrokeColorEdited: value => page.editThemed("TrackInfoStrokeColor", value)
-                // Shared by both sets: see editLyricFamily.
                 setInEffect: page.editingSetInEffect
                 trackInfoFontSameAsLyrics: page.cfg_desktopTrackInfoFontSameAsLyrics
                 trackInfoFontWeight: page.cfg_desktopTrackInfoFontWeight
@@ -325,11 +298,10 @@ Kirigami.ScrollablePage {
             }
         }
 
-        // The rest of the track info, shared by both sets and so outside
-        // the tabs. Like every form outside the frame it takes wideMode from
-        // the one inside, which the frame's padding makes the narrowest: on
-        // their own, the forms would switch between one and two columns at
-        // different page widths.
+        // Like every form outside the frame it takes wideMode from the one
+        // inside, which the frame's padding makes the narrowest: on their own,
+        // the forms would switch between one and two columns at different page
+        // widths.
         TrackInfoSection {
             Layout.fillWidth: true
             twinFormLayouts: [appearanceSection]
@@ -357,28 +329,19 @@ Kirigami.ScrollablePage {
         QQC2.SpinBox { id: desktopLightFontSize; visible: false }
         QQC2.SpinBox { id: desktopTrackInfoFontSize; visible: false }
 
-        // A second top-level form rather than a section grafted onto
-        // AppearanceSection: the panel tab's equivalent block has three
-        // controls, not five (no next line lead and no animation duration --
-        // the panel neither leads nor animates), so sharing a sub-component
-        // here would need a visible-per-form-factor condition threaded
-        // through it for no benefit. twinFormLayouts keeps its label column
-        // aligned with AppearanceSection's above despite being a separate
-        // FormLayout.
+        // A second top-level form rather than a section of AppearanceSection,
+        // because the panel tab's equivalent block has fewer controls (the
+        // panel neither leads nor animates).
         Kirigami.FormLayout {
             Layout.fillWidth: true
             twinFormLayouts: [appearanceSection]
             wideMode: appearanceSection.wideMode
 
-            // Named after more than auto-hide since the next line lead
-            // (DESIGN.md decision 81) heads it. The panel page keeps its
-            // "Auto-hide" heading: a panel has no lead.
             Kirigami.Separator {
                 objectName: "behaviorSeparator"
                 Kirigami.FormData.isSection: true
                 Kirigami.FormData.label: i18n("Behavior")
             }
-            // Shown whatever auto-hide says, unlike the rows under it.
             QQC2.SpinBox {
                 objectName: "leadInSpinBox"
                 Kirigami.FormData.label: i18n("Next line lead:")
@@ -390,9 +353,8 @@ Kirigami.ScrollablePage {
                 textFromValue: (value, locale) => i18n("%1 ms", value)
             }
             QQC2.Label {
-                // Named, capped and styled like AppearanceSection's
-                // formDescription labels; the first one's comment there has
-                // the measurements behind the cap.
+                // Capped for the reason AppearanceSection's formDescription
+                // gives.
                 objectName: "formDescription"
                 Layout.fillWidth: true
                 Layout.maximumWidth: Kirigami.Units.gridUnit * 26

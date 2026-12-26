@@ -23,8 +23,6 @@ std::optional<ProxySpec> ProxySpec::parse(const QString &url, Error *error)
     } else if (scheme == QStringLiteral("http")) {
         type = Type::Http;
     } else {
-        // https, socks4 and socks5h are all rejected here too: none of them
-        // is one of the two schemes this daemon knows how to apply.
         return fail(Error::UnsupportedScheme);
     }
 
@@ -43,9 +41,7 @@ std::optional<ProxySpec> ProxySpec::parse(const QString &url, Error *error)
         return fail(Error::MissingPort);
     }
 
-    // A bare trailing slash is how most people type an authority-only URL by
-    // habit, so it is accepted alongside the empty path; anything deeper
-    // ("/x", "//") still means the address carries an unexpected path.
+    // A bare trailing slash is how most people type an authority-only URL.
     const QString path = parsed.path();
     if ((!path.isEmpty() && path != QStringLiteral("/"))
         || parsed.hasQuery() || parsed.hasFragment()) {
@@ -83,11 +79,9 @@ QString ProxySpec::redactedForLog(const QString &raw)
     if (port >= 0) {
         safe.setPort(port);
     }
-    // Path, query and fragment are never read here, so credentials stuffed
-    // into any of them (a common way authority-less input still slips
-    // through, e.g. "scheme://h:p/user:pw@x" or "scheme://h:p?pw=...") never
-    // reach the result -- there is nothing to strip because nothing was
-    // copied in the first place.
+    // Path, query and fragment are never read here, so credentials stuffed into
+    // any of them (e.g. "scheme://h:p/user:pw@x" or "scheme://h:p?pw=...") cannot
+    // reach the result.
     const QString result = safe.toString();
     // Host/port can never legitimately contain "@"; its presence would mean
     // something unexpected leaked through despite the above.
