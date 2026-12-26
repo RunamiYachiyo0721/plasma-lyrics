@@ -24,7 +24,6 @@ public:
     static const QStringList &builtInProviderOrder();
 
     PolicyConfig policy() const;
-    QUrl neteaseBaseUrl() const;
     int networkTimeoutMs() const;
     // Search and lyrics live on different QQ hosts.
     QUrl qqSearchBaseUrl() const;

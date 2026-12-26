@@ -97,12 +97,6 @@ PolicyConfig Config::policy() const
     return config;
 }
 
-QUrl Config::neteaseBaseUrl() const
-{
-    return QUrl(m_settings.value(QStringLiteral("providers/netease/baseUrl"),
-                                 QStringLiteral("https://music.163.com")).toString());
-}
-
 int Config::networkTimeoutMs() const
 {
     return m_settings.value(QStringLiteral("providers/netease/timeoutMs"), 4000).toInt();

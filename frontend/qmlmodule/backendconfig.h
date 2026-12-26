@@ -19,7 +19,6 @@ class BackendConfig : public QObject
     Q_PROPERTY(bool metadataHeuristic READ metadataHeuristic WRITE setMetadataHeuristic NOTIFY changed)
     Q_PROPERTY(bool filterCredits READ filterCredits WRITE setFilterCredits NOTIFY changed)
     Q_PROPERTY(bool preferWordByWord READ preferWordByWord WRITE setPreferWordByWord NOTIFY changed)
-    Q_PROPERTY(QString neteaseBaseUrl READ neteaseBaseUrl WRITE setNeteaseBaseUrl NOTIFY changed)
     Q_PROPERTY(int networkTimeoutMs READ networkTimeoutMs WRITE setNetworkTimeoutMs NOTIFY changed)
     Q_PROPERTY(QStringList providerOrder READ providerOrder WRITE setProviderOrder NOTIFY changed)
     Q_PROPERTY(QStringList enabledProviders READ enabledProviders WRITE setEnabledProviders NOTIFY changed)
@@ -60,7 +59,6 @@ public:
     bool metadataHeuristic() const;
     bool filterCredits() const;
     bool preferWordByWord() const;
-    QString neteaseBaseUrl() const;
     int networkTimeoutMs() const;
     QStringList providerOrder() const;
     QStringList enabledProviders() const;
@@ -88,7 +86,6 @@ public:
     void setMetadataHeuristic(bool value);
     void setFilterCredits(bool value);
     void setPreferWordByWord(bool value);
-    void setNeteaseBaseUrl(const QString &value);
     void setNetworkTimeoutMs(int value);
     void setProviderOrder(const QStringList &value);
     void setEnabledProviders(const QStringList &value);
@@ -135,7 +132,6 @@ private:
     bool m_metadataHeuristic = true;
     bool m_filterCredits = true;
     bool m_preferWordByWord = true;
-    QString m_neteaseBaseUrl;
     int m_networkTimeoutMs = 4000;
     QStringList m_providerOrder;
     QStringList m_enabledProviders;

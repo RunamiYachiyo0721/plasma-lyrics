@@ -365,7 +365,7 @@ int main(int argc, char **argv)
         proxySummary = QStringLiteral("none");
     }
 
-    NeteaseProvider netease(config.neteaseBaseUrl(), config.networkTimeoutMs());
+    NeteaseProvider netease(QUrl(QStringLiteral("https://music.163.com")), config.networkTimeoutMs());
     AmllProvider amll(config.amllIndexUrl(), config.amllContentBaseUrl(),
                       config.amllTimeoutMs(), {}, config.amllIndexMaxAgeSeconds());
     QqProvider qq(config.qqSearchBaseUrl(), config.qqLyricBaseUrl(), config.qqTimeoutMs());

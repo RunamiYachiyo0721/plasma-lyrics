@@ -34,6 +34,11 @@ ConfigModel {
         icon: "preferences-system-services"
         source: "config/ConfigBackend.qml"
     }
+    ConfigCategory {
+        name: i18n("Diagnostics")
+        icon: "tools-report-bug"
+        source: "config/ConfigDiagnostics.qml"
+    }
 
     // The dialog shell (org.kde.plasma.desktop's and plasmoidviewer's
     // AppletConfiguration.qml alike) picks the initially-shown page with

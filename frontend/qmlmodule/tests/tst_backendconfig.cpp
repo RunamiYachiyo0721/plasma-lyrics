@@ -692,14 +692,6 @@ private Q_SLOTS:
             << QStringLiteral("false")
             << Mutator([](BackendConfig &c) { c.setPreferWordByWord(false); });
 
-        QTest::newRow("providers/netease/baseUrl")
-            << QStringLiteral("providers/netease/baseUrl")
-            << QStringLiteral("https://music.163.com")
-            << QStringLiteral("https://example.invalid")
-            << Mutator([](BackendConfig &c) {
-                   c.setNeteaseBaseUrl(QStringLiteral("https://example.invalid"));
-               });
-
         QTest::newRow("providers/netease/timeoutMs")
             << QStringLiteral("providers/netease/timeoutMs")
             << QStringLiteral("4000")

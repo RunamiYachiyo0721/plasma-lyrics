@@ -9,14 +9,19 @@ Kirigami.ScrollablePage {
 
     property bool unsavedChanges: backend.dirty
     property bool saveFailed: false
-    // save() refuses an empty manual address just as much as a malformed one,
-    // but an empty field is what every "Custom address" selection starts from,
-    // not a mistake the user made yet, so the error banner waits for actual
-    // input before judging it.
     readonly property bool proxySaveBlocked: backend.proxyMode === "manual"
         && backend.proxyUrlError(backend.proxyUrl) !== ""
     readonly property string proxyError: (backend.proxyMode === "manual" && backend.proxyUrl.length > 0)
         ? backend.proxyUrlError(backend.proxyUrl) : ""
+    readonly property bool localSourceEnabled: {
+        const entries = backend.providerEntries || [];
+        for (let i = 0; i < entries.length; ++i) {
+            if (entries[i].id === "local" && entries[i].enabled) {
+                return true;
+            }
+        }
+        return false;
+    }
     function saveConfig() { page.saveFailed = !backend.save(); }
     function providerName(provider) {
         if (provider === "mpris") return i18n("Player (MPRIS)");
@@ -158,51 +163,23 @@ Kirigami.ScrollablePage {
                     }
                 }
             }
+            QQC2.CheckBox {
+                Kirigami.FormData.label: i18n("Word-by-word priority:")
+                text: i18n("Keep searching later sources when the matched lyrics only have line timings")
+                checked: backend.preferWordByWord
+                onToggled: backend.preferWordByWord = checked
+            }
             QQC2.TextField {
                 Kirigami.FormData.label: i18n("Local lyrics directory:")
+                visible: page.localSourceEnabled
                 text: backend.localLyricsDirectory
                 onTextEdited: backend.localLyricsDirectory = text
             }
-            QQC2.TextField {
-                Kirigami.FormData.label: i18n("NetEase API URL:")
-                text: backend.neteaseBaseUrl
-                onTextEdited: backend.neteaseBaseUrl = text
-            }
-            QQC2.SpinBox {
-                Kirigami.FormData.label: i18n("Initial network timeout:")
-                from: 1000
-                to: 30000
-                stepSize: 500
-                value: backend.networkTimeoutMs
-                textFromValue: (value, locale) => i18n("%1 ms", value)
-                onValueModified: backend.networkTimeoutMs = value
-            }
-            QQC2.TextField {
-                Kirigami.FormData.label: i18n("AMLL index URL:")
-                text: backend.amllIndexUrl
-                onTextEdited: backend.amllIndexUrl = text
-            }
-            QQC2.TextField {
-                Kirigami.FormData.label: i18n("AMLL content base URL:")
-                text: backend.amllContentBaseUrl
-                onTextEdited: backend.amllContentBaseUrl = text
-            }
-            QQC2.SpinBox {
-                Kirigami.FormData.label: i18n("AMLL network timeout:")
-                from: 1000
-                to: 60000
-                stepSize: 500
-                value: backend.amllTimeoutMs
-                textFromValue: (value, locale) => i18n("%1 ms", value)
-                onValueModified: backend.amllTimeoutMs = value
-            }
-            QQC2.SpinBox {
-                Kirigami.FormData.label: i18n("AMLL index refresh interval:")
-                from: 1
-                to: 168
-                value: backend.amllIndexRefreshHours
-                textFromValue: (value, locale) => i18np("%1 hour", "%1 hours", value)
-                onValueModified: backend.amllIndexRefreshHours = value
+            QQC2.CheckBox {
+                Kirigami.FormData.label: i18n("Lyrics cleanup:")
+                text: i18n("Hide leading production credits")
+                checked: backend.filterCredits
+                onToggled: backend.filterCredits = checked
             }
             QQC2.ComboBox {
                 Kirigami.FormData.label: i18n("Network proxy:")
@@ -231,71 +208,11 @@ Kirigami.ScrollablePage {
                 type: Kirigami.MessageType.Error
                 text: page.proxyError
             }
-            QQC2.CheckBox {
-                Kirigami.FormData.label: i18n("Music detection:")
-                text: i18n("Use metadata heuristic")
-                checked: backend.metadataHeuristic
-                onToggled: backend.metadataHeuristic = checked
-            }
-            QQC2.CheckBox {
-                Kirigami.FormData.label: i18n("Lyrics cleanup:")
-                text: i18n("Hide leading production credits")
-                checked: backend.filterCredits
-                onToggled: backend.filterCredits = checked
-            }
-            QQC2.CheckBox {
-                Kirigami.FormData.label: i18n("Word-by-word priority:")
-                text: i18n("Keep searching later sources when the matched lyrics only have line timings")
-                checked: backend.preferWordByWord
-                onToggled: backend.preferWordByWord = checked
-            }
-            QQC2.CheckBox {
-                Kirigami.FormData.label: i18n("Enable lyrics for these platforms:")
-                text: i18n("NetEase Cloud Music (music.163.com)")
-                checked: backend.platformNetease
-                onToggled: backend.platformNetease = checked
-            }
-            QQC2.CheckBox {
-                text: i18n("Apple Music (music.apple.com, Cider, Sidra)")
-                checked: backend.platformApple
-                onToggled: backend.platformApple = checked
-            }
-            QQC2.TextArea {
-                Kirigami.FormData.label: i18n("Custom URL prefixes:")
-                text: backend.musicUrlPrefixes
-                placeholderText: i18n("One prefix per line")
-                onTextChanged: backend.musicUrlPrefixes = text
-            }
             QQC2.TextArea {
                 Kirigami.FormData.label: i18n("Player blacklist:")
                 text: backend.serviceBlacklist
                 placeholderText: i18n("One D-Bus service wildcard per line")
                 onTextChanged: backend.serviceBlacklist = text
-            }
-            QQC2.CheckBox {
-                Kirigami.FormData.label: i18n("Diagnostics:")
-                text: i18n("Also write a log file")
-                checked: backend.fileLoggingEnabled
-                onToggled: backend.fileLoggingEnabled = checked
-            }
-            QQC2.CheckBox {
-                text: i18n("Record debug details")
-                checked: backend.debugLoggingEnabled
-                onToggled: backend.debugLoggingEnabled = checked
-            }
-            QQC2.Label {
-                Layout.fillWidth: true
-                Layout.maximumWidth: Kirigami.Units.gridUnit * 20
-                text: i18n("Adds request URLs, match scoring and player events to the log. Takes effect after the service restarts.")
-                wrapMode: Text.WordWrap
-                color: Kirigami.Theme.disabledTextColor
-                font: Kirigami.Theme.smallFont
-            }
-            QQC2.TextField {
-                Kirigami.FormData.label: i18n("Log file:")
-                visible: backend.fileLoggingEnabled
-                text: backend.logFilePath
-                onTextEdited: backend.logFilePath = text
             }
         }
 

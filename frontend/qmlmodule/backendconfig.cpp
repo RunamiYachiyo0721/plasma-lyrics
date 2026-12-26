@@ -159,7 +159,6 @@ GETTER(bool, platformApple, m_platformApple)
 GETTER(bool, metadataHeuristic, m_metadataHeuristic)
 GETTER(bool, filterCredits, m_filterCredits)
 GETTER(bool, preferWordByWord, m_preferWordByWord)
-GETTER(QString, neteaseBaseUrl, m_neteaseBaseUrl)
 GETTER(int, networkTimeoutMs, m_networkTimeoutMs)
 GETTER(QString, amllIndexUrl, m_amllIndexUrl)
 GETTER(QString, amllContentBaseUrl, m_amllContentBaseUrl)
@@ -230,7 +229,6 @@ SETTER(bool, setPlatformApple, m_platformApple)
 SETTER(bool, setMetadataHeuristic, m_metadataHeuristic)
 SETTER(bool, setFilterCredits, m_filterCredits)
 SETTER(bool, setPreferWordByWord, m_preferWordByWord)
-SETTER(const QString &, setNeteaseBaseUrl, m_neteaseBaseUrl)
 SETTER(int, setNetworkTimeoutMs, m_networkTimeoutMs)
 SETTER(const QString &, setAmllIndexUrl, m_amllIndexUrl)
 SETTER(const QString &, setAmllContentBaseUrl, m_amllContentBaseUrl)
@@ -330,8 +328,6 @@ void BackendConfig::load()
     m_platformApple = platforms.contains(QStringLiteral("apple"));
     m_filterCredits = config.value(QStringLiteral("lyrics/filterLeadingCredits"), true).toBool();
     m_preferWordByWord = config.value(QStringLiteral("lyrics/preferWordByWord"), true).toBool();
-    m_neteaseBaseUrl = config.value(QStringLiteral("providers/netease/baseUrl"),
-                                    QStringLiteral("https://music.163.com")).toString();
     m_networkTimeoutMs = config.value(QStringLiteral("providers/netease/timeoutMs"), 4000).toInt();
     m_providerOrder = normalized(config.value(
         QStringLiteral("providers/order"), defaultProviders()).toStringList());
@@ -455,9 +451,6 @@ bool BackendConfig::save()
            config.value(QStringLiteral("lyrics/filterLeadingCredits"), true), m_filterCredits);
     record(QStringLiteral("lyrics/preferWordByWord"),
            config.value(QStringLiteral("lyrics/preferWordByWord"), true), m_preferWordByWord);
-    record(QStringLiteral("providers/netease/baseUrl"),
-           config.value(QStringLiteral("providers/netease/baseUrl"), QStringLiteral("https://music.163.com")),
-           m_neteaseBaseUrl);
     record(QStringLiteral("providers/netease/timeoutMs"),
            config.value(QStringLiteral("providers/netease/timeoutMs"), 4000), m_networkTimeoutMs);
     record(QStringLiteral("providers/order"), oldProviderOrder, m_providerOrder);
@@ -507,7 +500,6 @@ bool BackendConfig::save()
     PlasmaLyrics::writeStringListOrEmpty(config, platformsSetting(), platforms);
     config.setValue(QStringLiteral("lyrics/filterLeadingCredits"), m_filterCredits);
     config.setValue(QStringLiteral("lyrics/preferWordByWord"), m_preferWordByWord);
-    config.setValue(QStringLiteral("providers/netease/baseUrl"), m_neteaseBaseUrl);
     config.setValue(QStringLiteral("providers/netease/timeoutMs"), m_networkTimeoutMs);
     // providers/order and providers/enabled mean "use the built-in default"
     // when empty (decision 67). An empty QStringList would be written as

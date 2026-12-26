@@ -46,7 +46,7 @@
 - **控制接口（`io.github.swim233.PlasmaLyrics.Control`）**：右键菜单命令（`SetPreferredProvider`、`ClearPreferredProvider`、`Research`、`AdjustOffset`、`ResetOffset`）均校验当前指纹，避免切歌竞态；设置页通过 `AvailableProviders` 查询可用源，通过 `SetOffsetForTrack` / `RefreshGlobalOffset` 调整偏移并触发重发快照。
 - **配置持久化分工**：
   - 部件外观与文本配置存在各自实例的 Plasma KConfig，桌面与面板互不干扰。
-  - 守护进程配置存在 `~/.config/plasma-lyrics/plasma-lyricsd.ini`，由「歌词服务」页保存并重启服务生效。
+  - 守护进程配置存在 `~/.config/plasma-lyrics/plasma-lyricsd.ini`，由「歌词服务」与「诊断」页保存并重启服务生效。
   - 歌词缓存、单曲首选与偏移存在 `~/.local/share/plasma-lyrics/lyrics.db`。
 
 ## 2. 平台与环境约束
@@ -143,7 +143,7 @@
 ### 离线匹配与日志
 
 - `plasma-lyricsd --explain [--provider <id>] [--platform netease|apple] [--length-ms <ms>] "歌名" "歌手"`：离线打印解析链与各候选打分，不修改配置或缓存。
-- `journalctl --user -u plasma-lyricsd.service -f`：查看守护进程日志，单次解析以 `#编号` 关联；在「歌词服务 → 诊断」可开启 debug 级日志或文件日志（文件日志以追加写入、不做自动轮转）。
+- `journalctl --user -u plasma-lyricsd.service -f`：查看守护进程日志，单次解析以 `#编号` 关联；在「诊断」设置页可开启 debug 级日志或文件日志（文件日志以追加写入、不做自动轮转）。
 - 修改配置会以 `plasmalyrics.config` 分类记录旧值与新值（代理地址自动脱敏凭据）。
 
 ### 自动化验证

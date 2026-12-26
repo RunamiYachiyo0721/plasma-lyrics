@@ -170,6 +170,11 @@ TestCase {
     }
 
     Component {
+        id: configDiagnosticsComponent
+        LyricsConfig.ConfigDiagnostics {}
+    }
+
+    Component {
         id: restartFeedbackComponent
         LyricsConfig.RestartFeedback {
             succeeded: false
@@ -1515,6 +1520,13 @@ TestCase {
         // BackendConfig starts clean after load.  A failed restart must still
         // leave this action available without manufacturing another edit.
         compare(restartButtons[0].enabled, true);
+
+        const diagPage = createTemporaryObject(configDiagnosticsComponent, this);
+        verify(diagPage !== null);
+        const diagRestart = findAll(diagPage,
+            o => o.objectName === "restartServiceButton");
+        compare(diagRestart.length, 1);
+        compare(diagRestart[0].enabled, true);
     }
 
     function test_trackInfoOutlineReachesEveryCopy() {

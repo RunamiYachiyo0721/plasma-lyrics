@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: plasma-lyrics 0.1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 02:19+0800\n"
+"POT-Creation-Date: 2026-12-27 02:49+0800\n"
 "PO-Revision-Date: 2026-09-04 00:53+0800\n"
 "Last-Translator: swim\n"
 "Language-Team: Chinese (Simplified)\n"
@@ -31,6 +31,10 @@ msgstr "全局设置"
 #: frontend/plasmoid/package/contents/config/config.qml:33
 msgid "Lyrics Service"
 msgstr "歌词服务"
+
+#: frontend/plasmoid/package/contents/config/config.qml:38
+msgid "Diagnostics"
+msgstr "诊断"
 
 #: frontend/plasmoid/package/contents/ui/LyricsView.qml:66
 #: frontend/plasmoid/package/contents/ui/main.qml:295
@@ -454,148 +458,126 @@ msgstr "启用独立的粒子颜色"
 msgid "Track info colors"
 msgstr "曲目信息颜色"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:22
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:27
 #: frontend/qmlmodule/lyricsource.cpp:159
 msgid "Player (MPRIS)"
 msgstr "播放器（MPRIS）"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:23
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:28
 #: frontend/qmlmodule/lyricsource.cpp:162
 msgid "Local files"
 msgstr "本地文件"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:24
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:29
 #: frontend/qmlmodule/lyricsource.cpp:161
 msgid "NetEase"
 msgstr "网易云"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:25
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:30
 #: frontend/qmlmodule/lyricsource.cpp:160
 msgid "AMLL"
 msgstr "AMLL"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:26
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:31
 #: frontend/qmlmodule/lyricsource.cpp:163
 msgid "QQ Music"
 msgstr "QQ音乐"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:27
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:32
 #: frontend/qmlmodule/lyricsource.cpp:164
 msgid "Kugou Music"
 msgstr "酷狗音乐"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:28
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:33
 #: frontend/qmlmodule/lyricsource.cpp:165
 msgid "Soda Music"
 msgstr "汽水音乐"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:29
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:34
 #: frontend/qmlmodule/lyricsource.cpp:166
 msgid "Kuwo Music"
 msgstr "酷我音乐"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:30
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:35
 #: frontend/qmlmodule/lyricsource.cpp:167
 msgid "PetitLyrics"
 msgstr "PetitLyrics"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:31
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:36
 #: frontend/qmlmodule/lyricsource.cpp:168
 msgid "Deezer"
 msgstr "Deezer"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:45
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:50
 msgid ""
 "These service settings affect every Desktop Lyrics widget. Restart plasma-"
 "lyricsd after saving."
 msgstr "这些服务设置会影响所有桌面歌词部件。保存后请重启 plasma-lyricsd。"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:52
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:57
 msgid ""
 "The lyrics service is not running. Showing the built-in source list; "
 "unavailable sources will be preserved when saving."
 msgstr "歌词服务未运行。当前显示内置来源列表；保存时会保留不可用的来源。"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:59
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:64
 msgid "Could not save the lyrics service settings."
 msgstr "无法保存歌词服务设置。"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:73
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:78
 msgid "Lyrics source priority:"
 msgstr "歌词源优先级："
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:107
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:112
 msgid "Drag to reorder"
 msgstr "拖动以排序"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:125
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:130
 msgid "Move source up"
 msgstr "上移歌词源"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:132
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:137
 msgid "Move source down"
 msgstr "下移歌词源"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:162
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:167
+msgid "Word-by-word priority:"
+msgstr "逐字歌词优先："
+
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:168
+msgid ""
+"Keep searching later sources when the matched lyrics only have line timings"
+msgstr "当前源只有逐行歌词时继续向后查找逐字歌词"
+
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:173
 msgid "Local lyrics directory:"
 msgstr "本地歌词目录："
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:167
-msgid "NetEase API URL:"
-msgstr "网易云 API 地址："
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:179
+msgid "Lyrics cleanup:"
+msgstr "歌词清理："
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:172
-msgid "Initial network timeout:"
-msgstr "首次网络超时："
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:180
+msgid "Hide leading production credits"
+msgstr "隐藏开头的制作人员信息"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:177
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:196
-#: frontend/plasmoid/package/contents/ui/config/ConfigDesktopAppearance.qml:353
-#: frontend/plasmoid/package/contents/ui/config/ConfigDesktopAppearance.qml:389
-#: frontend/plasmoid/package/contents/ui/config/ConfigGlobal.qml:108
-#: frontend/plasmoid/package/contents/ui/config/ConfigGlobal.qml:128
-#: frontend/plasmoid/package/contents/ui/config/OffsetSaver.qml:26
-msgid "%1 ms"
-msgstr "%1 毫秒"
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:181
-msgid "AMLL index URL:"
-msgstr "AMLL 索引地址："
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:186
-msgid "AMLL content base URL:"
-msgstr "AMLL 内容根地址："
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:191
-msgid "AMLL network timeout:"
-msgstr "AMLL 网络超时："
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:200
-msgid "AMLL index refresh interval:"
-msgstr "AMLL 索引刷新间隔："
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:204
-msgid "%1 hour"
-msgid_plural "%1 hours"
-msgstr[0] "%1 小时"
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:208
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:185
 msgid "Network proxy:"
 msgstr "网络代理："
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:209
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:186
 msgid "Direct connection"
 msgstr "直连"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:209
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:186
 msgid "System proxy"
 msgstr "系统代理"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:209
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:186
 msgid "Custom address"
 msgstr "自定义地址"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:223
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:200
 msgid ""
 "Formats: socks5://host:port or http://host:port. Credentials may be given as "
 "user:password@host:port and are stored in plain text in plasma-lyricsd.ini."
@@ -603,90 +585,25 @@ msgstr ""
 "格式：socks5://主机:端口 或 http://主机:端口。可写用户名:密码@主机:端口，密码"
 "明文保存在 plasma-lyricsd.ini。"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:235
-msgid "Music detection:"
-msgstr "音乐检测："
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:236
-msgid "Use metadata heuristic"
-msgstr "使用元数据启发式规则"
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:241
-msgid "Lyrics cleanup:"
-msgstr "歌词清理："
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:242
-msgid "Hide leading production credits"
-msgstr "隐藏开头的制作人员信息"
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:247
-msgid "Word-by-word priority:"
-msgstr "逐字歌词优先："
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:248
-msgid ""
-"Keep searching later sources when the matched lyrics only have line timings"
-msgstr "当前源只有逐行歌词时继续向后查找逐字歌词"
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:253
-msgid "Enable lyrics for these platforms:"
-msgstr "启用以下平台的歌词服务："
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:254
-msgid "NetEase Cloud Music (music.163.com)"
-msgstr "网易云音乐（music.163.com）"
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:259
-msgid "Apple Music (music.apple.com, Cider, Sidra)"
-msgstr "Apple Music（music.apple.com、Cider、Sidra）"
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:264
-msgid "Custom URL prefixes:"
-msgstr "自定义 URL 前缀："
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:266
-msgid "One prefix per line"
-msgstr "每行一个前缀"
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:270
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:212
 msgid "Player blacklist:"
 msgstr "播放器黑名单："
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:272
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:214
 msgid "One D-Bus service wildcard per line"
 msgstr "每行一个 D-Bus 服务通配符"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:276
-msgid "Diagnostics:"
-msgstr "诊断："
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:277
-msgid "Also write a log file"
-msgstr "同时写入日志文件"
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:282
-msgid "Record debug details"
-msgstr "记录调试信息"
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:289
-msgid ""
-"Adds request URLs, match scoring and player events to the log. Takes effect "
-"after the service restarts."
-msgstr "记录请求地址、匹配打分与播放器事件，重启服务后生效。"
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:295
-msgid "Log file:"
-msgstr "日志文件："
-
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:305
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:222
+#: frontend/plasmoid/package/contents/ui/config/ConfigDiagnostics.qml:76
 msgid "Reload"
 msgstr "重新加载"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:313
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:230
 msgid "Save service settings"
 msgstr "保存服务设置"
 
-#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:320
+#: frontend/plasmoid/package/contents/ui/config/ConfigBackend.qml:237
+#: frontend/plasmoid/package/contents/ui/config/ConfigDiagnostics.qml:91
 msgid "Save and restart service"
 msgstr "保存并重启服务"
 
@@ -703,6 +620,14 @@ msgstr "行为"
 #: frontend/plasmoid/package/contents/ui/config/ConfigDesktopAppearance.qml:347
 msgid "Next line lead:"
 msgstr "待唱行提前："
+
+#: frontend/plasmoid/package/contents/ui/config/ConfigDesktopAppearance.qml:353
+#: frontend/plasmoid/package/contents/ui/config/ConfigDesktopAppearance.qml:389
+#: frontend/plasmoid/package/contents/ui/config/ConfigGlobal.qml:108
+#: frontend/plasmoid/package/contents/ui/config/ConfigGlobal.qml:128
+#: frontend/plasmoid/package/contents/ui/config/OffsetSaver.qml:26
+msgid "%1 ms"
+msgstr "%1 毫秒"
 
 #: frontend/plasmoid/package/contents/ui/config/ConfigDesktopAppearance.qml:364
 msgid ""
@@ -747,6 +672,46 @@ msgstr "非音乐媒体："
 #: frontend/plasmoid/package/contents/ui/config/ConfigPanelAppearance.qml:351
 msgid "Also hide while playing non-music media"
 msgstr "播放非音乐媒体时也隐藏"
+
+#: frontend/plasmoid/package/contents/ui/config/ConfigDiagnostics.qml:24
+msgid ""
+"These diagnostic settings affect the lyrics service. Restart plasma-lyricsd "
+"after saving."
+msgstr "这些诊断设置会影响歌词服务。保存后请重启 plasma-lyricsd。"
+
+#: frontend/plasmoid/package/contents/ui/config/ConfigDiagnostics.qml:31
+msgid "Could not save the diagnostic settings."
+msgstr "无法保存诊断设置。"
+
+#: frontend/plasmoid/package/contents/ui/config/ConfigDiagnostics.qml:46
+msgid "Log file:"
+msgstr "日志文件："
+
+#: frontend/plasmoid/package/contents/ui/config/ConfigDiagnostics.qml:47
+msgid "Also write a log file"
+msgstr "同时写入日志文件"
+
+#: frontend/plasmoid/package/contents/ui/config/ConfigDiagnostics.qml:52
+msgid "Log file path:"
+msgstr "日志路径："
+
+#: frontend/plasmoid/package/contents/ui/config/ConfigDiagnostics.qml:58
+msgid "Debug details:"
+msgstr "调试信息："
+
+#: frontend/plasmoid/package/contents/ui/config/ConfigDiagnostics.qml:59
+msgid "Record debug details"
+msgstr "记录调试信息"
+
+#: frontend/plasmoid/package/contents/ui/config/ConfigDiagnostics.qml:66
+msgid ""
+"Adds request URLs, match scoring and player events to the log. Takes effect "
+"after the service restarts."
+msgstr "记录请求地址、匹配打分与播放器事件，重启服务后生效。"
+
+#: frontend/plasmoid/package/contents/ui/config/ConfigDiagnostics.qml:84
+msgid "Save"
+msgstr "保存"
 
 #: frontend/plasmoid/package/contents/ui/config/ConfigGlobal.qml:61
 msgid ""
@@ -1114,22 +1079,22 @@ msgstr "无歌词源"
 msgid "Other lyrics source (%1)"
 msgstr "其他歌词源（%1）"
 
-#: frontend/qmlmodule/backendconfig.cpp:255
+#: frontend/qmlmodule/backendconfig.cpp:253
 msgid "Could not parse the address."
 msgstr "无法解析该地址。"
 
-#: frontend/qmlmodule/backendconfig.cpp:257
+#: frontend/qmlmodule/backendconfig.cpp:255
 msgid "Unsupported protocol. Only socks5 and http are supported."
 msgstr "协议不支持，仅支持 socks5 与 http。"
 
-#: frontend/qmlmodule/backendconfig.cpp:259
+#: frontend/qmlmodule/backendconfig.cpp:257
 msgid "The address is missing a host."
 msgstr "地址缺少主机。"
 
-#: frontend/qmlmodule/backendconfig.cpp:261
+#: frontend/qmlmodule/backendconfig.cpp:259
 msgid "The address is missing a port."
 msgstr "地址缺少端口。"
 
-#: frontend/qmlmodule/backendconfig.cpp:263
+#: frontend/qmlmodule/backendconfig.cpp:261
 msgid "The address must not include a path or query."
 msgstr "地址不能带路径或参数。"
