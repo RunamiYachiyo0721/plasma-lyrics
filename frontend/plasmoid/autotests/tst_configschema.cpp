@@ -434,8 +434,8 @@ private Q_SLOTS:
                                 .arg(lightKey, entries.value(lightKey).type, darkKey, entries.value(darkKey).type);
             }
         }
-        QCOMPARE(suffixes.value(QStringLiteral("desktop")).size(), 37);
-        QCOMPARE(suffixes.value(QStringLiteral("panel")).size(), 33);
+        QCOMPARE(suffixes.value(QStringLiteral("desktop")).size(), 38);
+        QCOMPARE(suffixes.value(QStringLiteral("panel")).size(), 34);
 
         for (auto it = entries.cbegin(); it != entries.cend(); ++it) {
             for (const QString &prefix : {QStringLiteral("desktopLight"), QStringLiteral("panelLight")}) {
@@ -903,6 +903,7 @@ private Q_SLOTS:
             {QStringLiteral("LineHeight"), QStringLiteral("lineHeightPercent")},
             {QStringLiteral("WordByWord"), QStringLiteral("wordByWord")},
             {QStringLiteral("WordByWordSynthetic"), QStringLiteral("syntheticWordByWord")},
+            {QStringLiteral("WordColorsEnabled"), QStringLiteral("wordColorsEnabled")},
             {QStringLiteral("WordUnsungColor"), QStringLiteral("wordUnsungColor")},
             {QStringLiteral("WordActiveColor"), QStringLiteral("wordActiveColor")},
             {QStringLiteral("WordSungColor"), QStringLiteral("wordSungColor")},

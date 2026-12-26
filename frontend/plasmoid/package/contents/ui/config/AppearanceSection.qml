@@ -80,9 +80,13 @@ Kirigami.FormLayout {
     // is not, and it is specific to this row (the identically shaped
     // brightness row below is fine). A single property read is silent.
     property bool wordLiftRowVisible: true
+    property bool wordColorsEnabled: false
     property string wordUnsungColor: "#8cfffaf5"
     property string wordActiveColor: "#e6fffaf5"
     property string wordSungColor: "#c4fffaf5"
+    property string wordUnsungColorDefault
+    property string wordActiveColorDefault
+    property string wordSungColorDefault
     property bool wordLift: true
     property int wordLiftPercent: 14
     property bool wordBrightness: true
@@ -132,6 +136,7 @@ Kirigami.FormLayout {
 
     signal wordByWordEdited(bool value)
     signal syntheticWordByWordEdited(bool value)
+    signal wordColorsEnabledEdited(bool value)
     signal wordUnsungColorEdited(string value)
     signal wordActiveColorEdited(string value)
     signal wordSungColorEdited(string value)
@@ -222,6 +227,34 @@ Kirigami.FormLayout {
             }
         }
         root.secondaryLyricColorEnabledEdited(enabled);
+    }
+
+    // Same idea as editSecondaryLyricColorEnabled: turning separate word
+    // colours on while all three keys are still at their defaults copies
+    // textColor at the three default opacities so the preview does not jump.
+    function editWordColorsEnabled(enabled) {
+        const untouched = ThemePolicy.isDefaultValue(root.wordUnsungColor, root.wordUnsungColorDefault)
+            && ThemePolicy.isDefaultValue(root.wordActiveColor, root.wordActiveColorDefault)
+            && ThemePolicy.isDefaultValue(root.wordSungColor, root.wordSungColorDefault);
+        if (enabled && untouched) {
+            let unsung = "";
+            let active = "";
+            let sung = "";
+            try {
+                const text = Qt.color(root.textColor);
+                unsung = Qt.rgba(text.r, text.g, text.b, 0x8c / 255).toString();
+                active = Qt.rgba(text.r, text.g, text.b, 0xe6 / 255).toString();
+                sung = Qt.rgba(text.r, text.g, text.b, 0xc4 / 255).toString();
+            } catch (error) {
+                unsung = "";
+            }
+            if (unsung.length > 0) {
+                root.wordUnsungColorEdited(unsung);
+                root.wordActiveColorEdited(active);
+                root.wordSungColorEdited(sung);
+            }
+        }
+        root.wordColorsEnabledEdited(enabled);
     }
 
     // The same for the font switch (decision 78): turned on while family,
@@ -554,20 +587,28 @@ Kirigami.FormLayout {
         font: Kirigami.Theme.smallFont
         text: i18n("With this on, the word-by-word effect is simulated from the line timings, so it is less accurate.")
     }
-    ColorField {
+    QQC2.CheckBox {
+        objectName: "wordColorsCheckBox"
         visible: root.wordByWord
+        Kirigami.FormData.label: i18n("Word colors:")
+        checked: root.wordColorsEnabled
+        text: i18n("Use separate word colors")
+        onToggled: root.editWordColorsEnabled(checked)
+    }
+    ColorField {
+        visible: root.wordByWord && root.wordColorsEnabled
         Kirigami.FormData.label: i18n("Upcoming words:")
         value: root.wordUnsungColor
         onEdited: hexColor => root.wordUnsungColorEdited(hexColor)
     }
     ColorField {
-        visible: root.wordByWord
+        visible: root.wordByWord && root.wordColorsEnabled
         Kirigami.FormData.label: i18n("Current word:")
         value: root.wordActiveColor
         onEdited: hexColor => root.wordActiveColorEdited(hexColor)
     }
     ColorField {
-        visible: root.wordByWord
+        visible: root.wordByWord && root.wordColorsEnabled
         Kirigami.FormData.label: i18n("Sung words:")
         value: root.wordSungColor
         onEdited: hexColor => root.wordSungColorEdited(hexColor)

@@ -335,6 +335,7 @@ PlasmoidItem {
         lineHeightPercent: panelTheme.value("LineHeight")
         wordByWord: panelTheme.value("WordByWord")
         syntheticWordByWord: panelTheme.value("WordByWordSynthetic")
+        wordColorsEnabled: panelTheme.value("WordColorsEnabled")
         wordUnsungColor: panelTheme.value("WordUnsungColor")
         wordActiveColor: panelTheme.value("WordActiveColor")
         wordSungColor: panelTheme.value("WordSungColor")
@@ -424,6 +425,7 @@ PlasmoidItem {
         lineHeightMinPercent: 125
         wordByWord: desktopTheme.value("WordByWord")
         syntheticWordByWord: desktopTheme.value("WordByWordSynthetic")
+        wordColorsEnabled: desktopTheme.value("WordColorsEnabled")
         wordUnsungColor: desktopTheme.value("WordUnsungColor")
         wordActiveColor: desktopTheme.value("WordActiveColor")
         wordSungColor: desktopTheme.value("WordSungColor")

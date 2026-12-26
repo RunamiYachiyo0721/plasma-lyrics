@@ -193,7 +193,7 @@ TestCase {
     // ---- What it looks like
 
     function test_theNextLineIsTheSameLineAtThreeQuartersDimmed() {
-        const t = createView({}, { wordUnsungColor: "#80336699" });
+        const t = createView({}, { wordColorsEnabled: true, wordUnsungColor: "#80336699" });
         const next = t.lyric.nextBlock;
         const current = t.lyric.currentBlock;
         compare(next.scale, 0.75);

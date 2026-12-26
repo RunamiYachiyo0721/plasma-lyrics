@@ -39,6 +39,7 @@ var darkDefaults = {
         LineHeight: 125,
         WordByWord: true,
         WordByWordSynthetic: false,
+        WordColorsEnabled: false,
         WordUnsungColor: "#8cfffaf5",
         WordActiveColor: "#e6fffaf5",
         WordSungColor: "#c4fffaf5",
@@ -76,6 +77,7 @@ var darkDefaults = {
         LineHeight: 125,
         WordByWord: true,
         WordByWordSynthetic: false,
+        WordColorsEnabled: false,
         WordUnsungColor: "#8cfffaf5",
         WordActiveColor: "#e6fffaf5",
         WordSungColor: "#c4fffaf5",
@@ -168,19 +170,43 @@ function isDefaultValue(value, defaultValue) {
 // judges and copies the dark set by the suffixes above, and the light copy
 // lands on the new keys too.
 function migrateConfiguration(configuration) {
-    const currentVersion = 2;
+    const currentVersion = 3;
     const version = configuration.themeConfigVersion;
     if (version >= currentVersion) {
         return false;
     }
-    for (const formFactor of Object.keys(darkDefaults)) {
-        for (const dark of [true, false]) {
-            const prefix = keyPrefix(formFactor, dark);
-            configuration[prefix + "SecondaryLyricSource"] = configuration[prefix + "ShowTranslation"]
-                ? configuration[prefix + "SecondLineSource"]
-                : "none";
-            configuration[prefix + "SecondaryLyricColorEnabled"] = configuration[prefix + "SecondLineColorEnabled"];
-            configuration[prefix + "SecondaryLyricColor"] = configuration[prefix + "SecondLineColor"];
+    if (version < 2) {
+        for (const formFactor of Object.keys(darkDefaults)) {
+            for (const dark of [true, false]) {
+                const prefix = keyPrefix(formFactor, dark);
+                configuration[prefix + "SecondaryLyricSource"] = configuration[prefix + "ShowTranslation"]
+                    ? configuration[prefix + "SecondLineSource"]
+                    : "none";
+                configuration[prefix + "SecondaryLyricColorEnabled"] = configuration[prefix + "SecondLineColorEnabled"];
+                configuration[prefix + "SecondaryLyricColor"] = configuration[prefix + "SecondLineColor"];
+            }
+        }
+    }
+    if (version < 3) {
+        // Instances that customised any word colour before WordColorsEnabled
+        // existed keep their custom colours; untouched instances follow
+        // TextColor at the default word opacities.
+        const wordSuffixes = ["WordUnsungColor", "WordActiveColor", "WordSungColor"];
+        const sets = version < 1 ? [true] : [true, false];
+        for (const formFactor of Object.keys(darkDefaults)) {
+            const defaults = darkDefaults[formFactor];
+            for (const dark of sets) {
+                const prefix = keyPrefix(formFactor, dark);
+                const customised = wordSuffixes.some(suffix => {
+                    const stored = configuration[prefix + suffix];
+                    const expected = dark ? defaults[suffix] : defaults[suffix].slice(0, 3) + "1f1b16";
+                    return typeof stored === "string" && stored.startsWith("#")
+                        && !isDefaultValue(stored, expected);
+                });
+                if (customised) {
+                    configuration[prefix + "WordColorsEnabled"] = true;
+                }
+            }
         }
     }
     if (version < 1) {

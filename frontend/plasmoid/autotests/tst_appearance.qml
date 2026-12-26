@@ -2187,6 +2187,7 @@ TestCase {
         SecondaryLyricFontItalic: { property: "secondaryLyricFontItalic", signal: "secondaryLyricFontItalicEdited" },
         WordByWord: { property: "wordByWord", signal: "wordByWordEdited" },
         WordByWordSynthetic: { property: "syntheticWordByWord", signal: "syntheticWordByWordEdited" },
+        WordColorsEnabled: { property: "wordColorsEnabled", signal: "wordColorsEnabledEdited" },
         WordUnsungColor: { property: "wordUnsungColor", signal: "wordUnsungColorEdited" },
         WordActiveColor: { property: "wordActiveColor", signal: "wordActiveColorEdited" },
         WordSungColor: { property: "wordSungColor", signal: "wordSungColorEdited" },
@@ -2212,7 +2213,7 @@ TestCase {
             const page = createTemporaryObject(pageComponent(form), this);
             verify(page !== null, form);
             const suffixes = ThemePolicy.themedSuffixes(form);
-            compare(suffixes.length, form === "desktop" ? 37 : 33, form);
+            compare(suffixes.length, form === "desktop" ? 38 : 34, form);
             const keys = ["cfg_" + ThemePolicy.modeKey(form)];
             for (const suffix of suffixes) {
                 keys.push("cfg_" + ThemePolicy.keyPrefix(form, false) + suffix);

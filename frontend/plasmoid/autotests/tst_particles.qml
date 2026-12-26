@@ -804,6 +804,14 @@ TestCase {
 
     function test_particleColourFollowsTheCurrentWordColourAtFullOpacity() {
         const t = createView();
+        // When separate word colours are off, the active word colour follows
+        // textColor, and particles follow that at full opacity.
+        t.view.textColor = "#00aaff";
+        verify(Qt.colorEqual(t.view.effectiveWordParticleColor, "#00aaff"));
+        verify(Qt.colorEqual(t.layer.color, "#00aaff"));
+
+        // Enabling separate word colours switches to wordActiveColor.
+        t.view.wordColorsEnabled = true;
         t.view.wordActiveColor = "#e6336699";
         verify(Qt.colorEqual(t.view.effectiveWordParticleColor, "#336699"));
         compare(t.view.effectiveWordParticleColor.a, 1);

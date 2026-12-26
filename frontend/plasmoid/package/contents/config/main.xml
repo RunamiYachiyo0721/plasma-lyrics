@@ -111,6 +111,10 @@
          (which is opt-out): this one is opt-in, because it spends the wakeup
          budget decision 38 exists to protect on tracks that cost nothing today. -->
     <entry name="desktopWordByWordSynthetic" type="Bool"><default>false</default></entry>
+    <!-- Off: word-by-word lyrics take desktopTextColor at the three default
+         opacities (0x8c, 0xe6, 0xc4). On: the three colour entries below
+         apply instead. -->
+    <entry name="desktopWordColorsEnabled" type="Bool"><default>false</default></entry>
     <entry name="desktopWordUnsungColor" type="String"><default>#8cfffaf5</default></entry>
     <entry name="desktopWordActiveColor" type="String"><default>#e6fffaf5</default></entry>
     <entry name="desktopWordSungColor" type="String"><default>#c4fffaf5</default></entry>
@@ -215,6 +219,7 @@
     <entry name="desktopLightLineHeight" type="Int"><default>125</default></entry>
     <entry name="desktopLightWordByWord" type="Bool"><default>true</default></entry>
     <entry name="desktopLightWordByWordSynthetic" type="Bool"><default>false</default></entry>
+    <entry name="desktopLightWordColorsEnabled" type="Bool"><default>false</default></entry>
     <entry name="desktopLightWordUnsungColor" type="String"><default>#8c1f1b16</default></entry>
     <entry name="desktopLightWordActiveColor" type="String"><default>#e61f1b16</default></entry>
     <entry name="desktopLightWordSungColor" type="String"><default>#c41f1b16</default></entry>
@@ -264,6 +269,7 @@
     <entry name="panelWordByWord" type="Bool"><default>true</default></entry>
     <!-- See desktopWordByWordSynthetic's comment above; same decision, panel copy. -->
     <entry name="panelWordByWordSynthetic" type="Bool"><default>false</default></entry>
+    <entry name="panelWordColorsEnabled" type="Bool"><default>false</default></entry>
     <entry name="panelWordUnsungColor" type="String"><default>#8cfffaf5</default></entry>
     <entry name="panelWordActiveColor" type="String"><default>#e6fffaf5</default></entry>
     <entry name="panelWordSungColor" type="String"><default>#c4fffaf5</default></entry>
@@ -324,6 +330,7 @@
     <entry name="panelLightLineHeight" type="Int"><default>125</default></entry>
     <entry name="panelLightWordByWord" type="Bool"><default>true</default></entry>
     <entry name="panelLightWordByWordSynthetic" type="Bool"><default>false</default></entry>
+    <entry name="panelLightWordColorsEnabled" type="Bool"><default>false</default></entry>
     <entry name="panelLightWordUnsungColor" type="String"><default>#8c1f1b16</default></entry>
     <entry name="panelLightWordActiveColor" type="String"><default>#e61f1b16</default></entry>
     <entry name="panelLightWordSungColor" type="String"><default>#c41f1b16</default></entry>

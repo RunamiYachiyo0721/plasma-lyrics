@@ -32,6 +32,7 @@ Kirigami.ScrollablePage {
 
     property bool cfg_panelWordByWord
     property bool cfg_panelWordByWordSynthetic
+    property bool cfg_panelWordColorsEnabled
     property string cfg_panelWordUnsungColor
     property string cfg_panelWordActiveColor
     property string cfg_panelWordSungColor
@@ -80,6 +81,7 @@ Kirigami.ScrollablePage {
     property bool cfg_panelLightSecondaryLyricFontItalic
     property bool cfg_panelLightWordByWord
     property bool cfg_panelLightWordByWordSynthetic
+    property bool cfg_panelLightWordColorsEnabled
     property string cfg_panelLightWordUnsungColor
     property string cfg_panelLightWordActiveColor
     property string cfg_panelLightWordSungColor
@@ -105,6 +107,12 @@ Kirigami.ScrollablePage {
     property int cfg_panelLightSecondaryLyricFontSizeDefault
     property int cfg_panelLightSecondaryLyricFontWeightDefault
     property bool cfg_panelLightSecondaryLyricFontItalicDefault
+    property string cfg_panelWordUnsungColorDefault
+    property string cfg_panelWordActiveColorDefault
+    property string cfg_panelWordSungColorDefault
+    property string cfg_panelLightWordUnsungColorDefault
+    property string cfg_panelLightWordActiveColorDefault
+    property string cfg_panelLightWordSungColorDefault
 
     // Whether the Plasma style is dark, as on the desktop page.
     property bool styleDark: PlasmaStyle.isDark()
@@ -228,9 +236,13 @@ Kirigami.ScrollablePage {
                 nextLineSupported: false
                 wordByWord: page.themed("WordByWord")
                 syntheticWordByWord: page.themed("WordByWordSynthetic")
+                wordColorsEnabled: page.themed("WordColorsEnabled")
                 wordUnsungColor: page.themed("WordUnsungColor")
                 wordActiveColor: page.themed("WordActiveColor")
                 wordSungColor: page.themed("WordSungColor")
+                wordUnsungColorDefault: page.themed("WordUnsungColorDefault")
+                wordActiveColorDefault: page.themed("WordActiveColorDefault")
+                wordSungColorDefault: page.themed("WordSungColorDefault")
                 wordBrightness: page.themed("WordBrightness")
                 wordBrightnessPercent: page.themed("WordBrightnessPercent")
                 wordBlurGlow: page.themed("WordBlurGlow")
@@ -248,6 +260,7 @@ Kirigami.ScrollablePage {
                 onSecondaryLyricFontItalicEdited: value => page.editThemed("SecondaryLyricFontItalic", value)
                 onWordByWordEdited: value => page.editThemed("WordByWord", value)
                 onSyntheticWordByWordEdited: value => page.editThemed("WordByWordSynthetic", value)
+                onWordColorsEnabledEdited: value => page.editThemed("WordColorsEnabled", value)
                 onWordUnsungColorEdited: value => page.editThemed("WordUnsungColor", value)
                 onWordActiveColorEdited: value => page.editThemed("WordActiveColor", value)
                 onWordSungColorEdited: value => page.editThemed("WordSungColor", value)

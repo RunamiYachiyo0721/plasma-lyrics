@@ -74,8 +74,8 @@ TestCase {
     function test_themedSuffixes() {
         const desktop = ThemePolicy.themedSuffixes("desktop");
         const panel = ThemePolicy.themedSuffixes("panel");
-        compare(desktop.length, 37);
-        compare(panel.length, 33);
+        compare(desktop.length, 38);
+        compare(panel.length, 34);
         // Neither the lift keys nor decision 80's next line keys have a
         // panel copy.
         for (const suffix of ["WordLift", "WordLiftPercent", "ShowNextLine", "NextLineBlur"]) {
@@ -152,7 +152,7 @@ TestCase {
     function test_migrationKeepsLightDefaultsOfUntouchedSets() {
         const configuration = freshConfiguration();
         compare(ThemePolicy.migrateConfiguration(configuration), true);
-        compare(configuration.themeConfigVersion, 2);
+        compare(configuration.themeConfigVersion, 3);
         compare(lightKeysAt(configuration, "desktop", untouched), "");
         compare(lightKeysAt(configuration, "panel", untouched), "");
         compare(secondaryKeysAt(configuration, "desktop", "translation", false, "#adfffaf5"), "");
@@ -195,13 +195,26 @@ TestCase {
 
     function test_migrationRunsOnce() {
         const configuration = freshConfiguration();
-        configuration.themeConfigVersion = 2;
+        configuration.themeConfigVersion = 3;
         configuration.desktopTextColor = "#ffcc00";
         configuration.desktopShowTranslation = false;
         compare(ThemePolicy.migrateConfiguration(configuration), false);
         compare(configuration.desktopLightTextColor, untouched);
         compare(configuration.desktopSecondaryLyricSource, "translation");
-        compare(configuration.themeConfigVersion, 2);
+        compare(configuration.themeConfigVersion, 3);
+    }
+
+    function test_migrationFromVersion2PreservesCustomWordColorsOnly() {
+        const configuration = freshConfiguration();
+        configuration.themeConfigVersion = 2;
+        configuration.desktopTextColor = "#00aaff";
+        configuration.desktopLightWordUnsungColor = "#8c1f1b16";
+        configuration.desktopLightWordActiveColor = "#e6ffd700";
+        configuration.desktopLightWordSungColor = "#c41f1b16";
+        compare(ThemePolicy.migrateConfiguration(configuration), true);
+        compare(configuration.themeConfigVersion, 3);
+        compare(configuration.desktopWordColorsEnabled, false);
+        compare(configuration.desktopLightWordColorsEnabled, true);
     }
 
     // DESIGN.md decision 80's keys came after version 1 and have no version
@@ -258,7 +271,7 @@ TestCase {
                 configuration[prefix + "SecondLineColorEnabled"] = true;
                 configuration[prefix + "SecondLineColor"] = "#80123456";
                 compare(ThemePolicy.migrateConfiguration(configuration), true, tag);
-                compare(configuration.themeConfigVersion, 2, tag);
+                compare(configuration.themeConfigVersion, 3, tag);
                 compare(secondaryKeysAt(configuration, prefix, data.expected, true, "#80123456"), "", tag);
                 // The old keys are left as they were.
                 compare(configuration[prefix + "ShowTranslation"], data.show, tag);
@@ -306,7 +319,7 @@ TestCase {
         configuration.desktopLightSecondLineColorEnabled = true;
         configuration.desktopLightSecondLineColor = "#80112233";
         compare(ThemePolicy.migrateConfiguration(configuration), true);
-        compare(configuration.themeConfigVersion, 2);
+        compare(configuration.themeConfigVersion, 3);
         compare(secondaryKeysAt(configuration, "desktop", "romanization", false, "#adfffaf5"), "");
         compare(secondaryKeysAt(configuration, "desktopLight", "none", true, "#80112233"), "");
         compare(configuration.desktopLightTextColor, untouched);

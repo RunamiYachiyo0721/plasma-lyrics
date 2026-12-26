@@ -66,6 +66,7 @@ Item {
     // per-frame clock (see wordClockRunning) for tracks that used to cost
     // nothing at all.
     property bool syntheticWordByWord: false
+    property bool wordColorsEnabled: false
     property color wordUnsungColor: "#8cfffaf5"
     property color wordActiveColor: "#e6fffaf5"
     property color wordSungColor: "#c4fffaf5"
@@ -221,12 +222,25 @@ Item {
     readonly property string effectiveNextText: root.showNextLine && !root.panelMode && root.showingLyrics
         ? (root.source.nextText ?? "") : ""
 
+    // When separate word colours are off, word-by-word lyrics follow textColor
+    // at the default unsung/active/sung opacities so changing Text color keeps
+    // word-timed and whole-line lyrics visually aligned.
+    readonly property color effectiveWordUnsungColor: root.wordColorsEnabled
+        ? root.wordUnsungColor
+        : Qt.rgba(root.textColor.r, root.textColor.g, root.textColor.b, 0x8c / 255)
+    readonly property color effectiveWordActiveColor: root.wordColorsEnabled
+        ? root.wordActiveColor
+        : Qt.rgba(root.textColor.r, root.textColor.g, root.textColor.b, 0xe6 / 255)
+    readonly property color effectiveWordSungColor: root.wordColorsEnabled
+        ? root.wordSungColor
+        : Qt.rgba(root.textColor.r, root.textColor.g, root.textColor.b, 0xc4 / 255)
+
     // Opaque whichever colour it follows: each particle's own brightness
     // envelope is its alpha, and the 10% translucency the current-word colour
     // carries by default would only dim every particle once more. Fades with
     // the theme through the two colours' own Behaviors.
     readonly property color effectiveWordParticleColor: {
-        const c = root.wordParticleColorEnabled ? root.wordParticleColor : root.wordActiveColor;
+        const c = root.wordParticleColorEnabled ? root.wordParticleColor : root.effectiveWordActiveColor;
         return Qt.rgba(c.r, c.g, c.b, 1);
     }
 
@@ -487,9 +501,9 @@ Item {
             animationMode: root.animationMode
             words: root.effectiveWords
             positionMs: root.lyricPositionMs
-            unsungColor: root.wordUnsungColor
-            activeColor: root.wordActiveColor
-            sungColor: root.wordSungColor
+            unsungColor: root.effectiveWordUnsungColor
+            activeColor: root.effectiveWordActiveColor
+            sungColor: root.effectiveWordSungColor
             // A panel sets the widget's height itself, so a lifted word would
             // simply be clipped. Forced off here rather than left to the
             // configuration, which has no panel key for it at all.
