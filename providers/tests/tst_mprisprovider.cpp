@@ -108,6 +108,41 @@ private Q_SLOTS:
         QVERIFY(result.candidates.isEmpty());
         QVERIFY(result.error.isEmpty());
         QVERIFY(!result.cacheableMiss);
+        QVERIFY(!result.pending);
+        QVERIFY(!result.emptyLyric);
+    }
+
+    void recognizesPendingPureMusicAndInstrumentalPlaceholder()
+    {
+        MprisProvider provider;
+        TrackQuery pendingQuery;
+        pendingQuery.title = QStringLiteral("Loading Song");
+        pendingQuery.mprisStructuredLyrics = QStringLiteral(
+            R"({"version":1,"songId":42,"status":"pending","lines":[]})");
+        ProviderSearchResult pendingResult;
+        provider.search(pendingQuery, [&](ProviderSearchResult r) { pendingResult = std::move(r); });
+        QVERIFY(pendingResult.candidates.isEmpty());
+        QVERIFY(pendingResult.pending);
+        QVERIFY(!pendingResult.emptyLyric);
+
+        TrackQuery pureQuery = pendingQuery;
+        pureQuery.mprisStructuredLyrics = QStringLiteral(
+            R"({"version":1,"songId":42,"status":"pure-music","pureMusic":true,"lines":[]})");
+        ProviderSearchResult pureResult;
+        provider.search(pureQuery, [&](ProviderSearchResult r) { pureResult = std::move(r); });
+        QVERIFY(pureResult.candidates.isEmpty());
+        QVERIFY(!pureResult.pending);
+        QVERIFY(pureResult.emptyLyric);
+
+        TrackQuery placeholderQuery;
+        placeholderQuery.title = QStringLiteral("Fragmented World");
+        placeholderQuery.mprisStructuredLyrics = QStringLiteral(
+            R"({"version":1,"songId":1295981667,"hasWords":false,"lines":[{"startMs":5940000,"text":"纯音乐，请欣赏"}]})");
+        ProviderSearchResult placeholderResult;
+        provider.search(placeholderQuery, [&](ProviderSearchResult r) { placeholderResult = std::move(r); });
+        QVERIFY(placeholderResult.candidates.isEmpty());
+        QVERIFY(!placeholderResult.pending);
+        QVERIFY(placeholderResult.emptyLyric);
     }
 };
 

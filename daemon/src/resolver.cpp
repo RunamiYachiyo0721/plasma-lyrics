@@ -26,6 +26,7 @@ struct Resolver::Request {
     qsizetype providerIndex = 0;
     bool networkFailed = false;
     bool sawEmptyLyric = false;
+    bool livePending = false;
     bool keepExisting = false;
     bool preferWordByWord = false;
     bool hasWordTimedRetained = false;
@@ -621,7 +622,8 @@ void Resolver::continueWithProvider(const std::shared_ptr<Request> &request)
         const QString resultState = request->networkFailed
             ? QStringLiteral("network-error")
             : request->sawEmptyLyric ? QStringLiteral("no-lyric")
-                                     : QStringLiteral("not-found");
+            : request->livePending ? QStringLiteral("searching")
+                                   : QStringLiteral("not-found");
         finishTerminal(request, resolvedLyric(request, resultState, std::nullopt), QString());
         return;
     }
@@ -709,6 +711,8 @@ void Resolver::continueWithProvider(const std::shared_ptr<Request> &request)
             self->continueWithProvider(request);
             return;
         }
+        request->livePending |= result.pending;
+        request->sawEmptyLyric |= result.emptyLyric;
         if (lcResolver().isDebugEnabled()) {
             const QString explanation = explainMatch(request->query, result.candidates,
                                                request->state.platform == QStringLiteral("apple"), true,
@@ -834,7 +838,9 @@ void Resolver::continueWithProvider(const std::shared_ptr<Request> &request)
                 const bool shouldPublishFallback = !request->hasWordTimedRetained
                     && (!request->keepExisting
                         || (request->force && !request->hasPublishedLineFallback)
-                        || request->isHigherPriorityThanRetained(ref.provider));
+                        || request->isHigherPriorityThanRetained(ref.provider)
+                        || (provider->isLiveSource() && request->retainedRef
+                            && request->retainedRef->provider == ref.provider));
                 if (shouldPublishFallback) {
                     if (!provider->isLiveSource()) {
                         self->mapFingerprint(request->generation, request->state.fingerprint, ref);

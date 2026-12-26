@@ -17,6 +17,43 @@ namespace {
 
 constexpr qsizetype maxPendingDocuments = 8;
 
+bool isInstrumentalPlaceholder(const LyricLines &lines)
+{
+    return lines.size() == 1 && lines.first().text.contains(QStringLiteral("纯音乐"));
+}
+
+enum class StructuredStatus {
+    None,
+    Pending,
+    PureMusic,
+};
+
+StructuredStatus parseStructuredStatus(QStringView json)
+{
+    const QString trimmed = json.trimmed().toString();
+    if (trimmed.isEmpty()) {
+        return StructuredStatus::None;
+    }
+    QJsonParseError parseError;
+    const QJsonDocument parsed = QJsonDocument::fromJson(trimmed.toUtf8(), &parseError);
+    if (parseError.error != QJsonParseError::NoError || !parsed.isObject()) {
+        return StructuredStatus::None;
+    }
+    const QJsonObject root = parsed.object();
+    if (root.value(QStringLiteral("version")).toInt(0) != 1) {
+        return StructuredStatus::None;
+    }
+    const QString status = root.value(QStringLiteral("status")).toString();
+    if (root.value(QStringLiteral("pureMusic")).toBool()
+        || status == QStringLiteral("pure-music")) {
+        return StructuredStatus::PureMusic;
+    }
+    if (status == QStringLiteral("pending")) {
+        return StructuredStatus::Pending;
+    }
+    return StructuredStatus::None;
+}
+
 qint64 fractionToMs(QStringView fraction)
 {
     if (fraction.size() == 1) {
@@ -435,11 +472,32 @@ void MprisProvider::search(const TrackQuery &query, SearchCallback callback)
     qint64 songId = 0;
     auto document = parseStructuredLyrics(query.mprisStructuredLyrics, &songId);
     if (!document) {
+        const StructuredStatus status = parseStructuredStatus(query.mprisStructuredLyrics);
+        if (status == StructuredStatus::PureMusic) {
+            callback({.candidates = {}, .error = {}, .transportFailed = false,
+                      .cacheVersion = cacheVersion(), .cacheableMiss = false,
+                      .pending = false, .emptyLyric = true});
+            return;
+        }
+        if (status == StructuredStatus::Pending) {
+            callback({.candidates = {}, .error = {}, .transportFailed = false,
+                      .cacheVersion = cacheVersion(), .cacheableMiss = false,
+                      .pending = true, .emptyLyric = false});
+            return;
+        }
         songId = 0;
         document = parseAsText(query.mprisAsText);
     }
     if (!document || document->lines.isEmpty()) {
-        callback({{}, {}, false, cacheVersion(), false});
+        callback({.candidates = {}, .error = {}, .transportFailed = false,
+                  .cacheVersion = cacheVersion(), .cacheableMiss = false,
+                  .pending = false, .emptyLyric = false});
+        return;
+    }
+    if (isInstrumentalPlaceholder(document->lines)) {
+        callback({.candidates = {}, .error = {}, .transportFailed = false,
+                  .cacheVersion = cacheVersion(), .cacheableMiss = false,
+                  .pending = false, .emptyLyric = true});
         return;
     }
 

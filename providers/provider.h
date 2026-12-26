@@ -25,6 +25,12 @@ struct ProviderSearchResult {
     // be persisted. A local-file sidecar can appear or be repaired without
     // changing the provider-wide lyrics-directory version.
     bool cacheableMiss = true;
+    // True when a live source reports that the player is still fetching lyrics
+    // for the current track. Resolver continues trying later providers, and
+    // keeps the state at "searching" instead of "not-found" if none succeed.
+    bool pending = false;
+    // True when a source confirms the track has no lyrics (e.g. instrumental).
+    bool emptyLyric = false;
 };
 
 struct ProviderFetchResult {

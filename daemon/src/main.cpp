@@ -35,6 +35,7 @@
 #include <QScopeGuard>
 #include <QSocketNotifier>
 #include <QTextStream>
+#include <QTimer>
 #include <cerrno>
 #include <cstdio>
 #include <csignal>
@@ -577,6 +578,9 @@ int main(int argc, char **argv)
                            .availableProviders = {},
                            .switchingProvider = {}};
     QString fingerprint;
+    QTimer mprisPendingTimeout;
+    mprisPendingTimeout.setSingleShot(true);
+    mprisPendingTimeout.setInterval(12000);
 
     const auto publish = [&snapshots, &store](const std::optional<MprisState> &state,
                                              ResolvedLyric lyric) {
@@ -586,6 +590,15 @@ int main(int argc, char **argv)
             qCWarning(lcDaemon).noquote() << "cannot write lyric snapshot:" << error;
         }
     };
+    QObject::connect(&mprisPendingTimeout, &QTimer::timeout, &application, [&] {
+        const auto state = manager.activeState();
+        if (!state || state->fingerprint != fingerprint
+            || resolved.state != QStringLiteral("searching")) {
+            return;
+        }
+        resolved.state = QStringLiteral("not-found");
+        publish(state, resolved);
+    });
 
     // "startup" describes the daemon's first-ever resolve, not merely the
     // first call to this lambda: if no player is active yet when update(true)
@@ -596,6 +609,7 @@ int main(int argc, char **argv)
     const auto update = [&] (bool trackChanged) {
         const auto state = manager.activeState();
         if (!state) {
+            mprisPendingTimeout.stop();
             resolver.cancel();
             fingerprint.clear();
             // A vanished player must not be mistaken for a still-active one
@@ -613,6 +627,7 @@ int main(int argc, char **argv)
         }
         const bool newTrack = trackChanged || state->fingerprint != fingerprint;
         if (newTrack) {
+            mprisPendingTimeout.stop();
             fingerprint = state->fingerprint;
             ResolvedLyric searching{
                 .state = state->music ? QStringLiteral("searching")
@@ -649,6 +664,13 @@ int main(int argc, char **argv)
             return;
         }
         resolved = lyric;
+        if (lyric.state == QStringLiteral("searching")) {
+            if (!mprisPendingTimeout.isActive()) {
+                mprisPendingTimeout.start();
+            }
+        } else {
+            mprisPendingTimeout.stop();
+        }
         publish(state, resolved);
     });
     QObject::connect(&manager, &MprisManager::activeStateChanged, &application, update);
@@ -702,6 +724,7 @@ int main(int argc, char **argv)
 
     const auto forceResolve = [&](const MprisState &state, const QString &trigger,
                                   ControlService::CachePolicy cache) {
+        mprisPendingTimeout.stop();
         std::optional<ResolvedLyric> existing;
         if (resolved.state == QStringLiteral("ok") && resolved.ref
             && !resolved.document.lines.isEmpty()) {
