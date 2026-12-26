@@ -1049,12 +1049,16 @@ TestCase {
     function test_aGroupTooTallSitsAtTheTopAndSpillsDown() {
         const t = createView({}, { height: 120 });
         const lyric = t.lyric;
-        const current = lyric.currentBlock;
-        const next = lyric.nextBlock;
-        verify(current.height + lyric.gap + next.height * 0.75 > lyric.height);
-        compare(current.y, 0);
-        compare(next.y, current.height + lyric.gap);
-        verify(next.y + next.height * 0.75 > lyric.height);
+        // Too short for current + gap + next: the next line hides rather than
+        // spilling outside the plate, and returns once the widget grows.
+        verify(lyric.currentBlock !== null);
+        verify(lyric.nextBlock === null);
+        verify(lyric.currentBlock.height + lyric.gap + lyric.nextLineHeight > lyric.height);
+        compare(lyric.currentBlock.y, (lyric.height - lyric.currentBlock.height) / 2);
+
+        t.view.height = 240;
+        tryVerify(() => lyric.nextBlock !== null);
+        verify(lyric.nextBlock.y + lyric.nextBlock.height * 0.75 <= lyric.height + 0.5);
     }
 
     // With the next line off the current one alone follows the same rule:
@@ -1167,7 +1171,10 @@ TestCase {
         }
         verify(top.x < -1000);
         verify(clip.width > lyric.width + 2000);
-        verify(clip.mapToItem(lyric, 0, clip.height).y > lyric.height + 1000);
+        // Bottom edge is clipped to the bottom of the plate (view bottom minus
+        // any self-drawn frame margin), never spilling onto the wallpaper.
+        const bottom = clip.mapToItem(t.view, 0, clip.height);
+        fuzzyCompare(bottom.y, t.view.height - t.view.plateMarginBottom, 0.5);
         // The blocks are drawn where they are placed, whatever the clip.
         compare(lyric.currentBlock.mapToItem(lyric, 0, 0).y, lyric.currentBlock.y);
         // The particles are outside it.

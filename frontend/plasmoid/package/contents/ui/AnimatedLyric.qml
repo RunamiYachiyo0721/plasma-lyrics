@@ -56,11 +56,11 @@ Item {
     // its height is the panel's, and what spills past the panel window is
     // not seen anyway.
     property bool panelMode: false
-    // Where the top clip is, in this item's coordinates: the top clip is
-    // only there to keep the lines off the track info, so LyricsView puts it
-    // at this item's top edge (0) while the track info is shown and at the
-    // widget's own top edge otherwise.
+    // Where the top and bottom clips sit, in this item's coordinates: the top
+    // clip keeps leaving lines off the track info, and the bottom clip keeps
+    // lyrics and transition animations inside the widget's plate.
     property real clipTop: 0
+    property real clipBottom: root.height
 
     // Word particles (DESIGN.md decision 77). Off also drops every particle
     // already in the air. The colour arrives resolved, alpha already 1.
@@ -192,24 +192,43 @@ Item {
 
     // ---- Placement (decision 80). The group is the current place, the gap
     // and the next line at its 0.75 size. On the desktop it is centred in
-    // this item while it fits; otherwise the current place sits at the top
-    // and only the bottom spills, so the top clip below never cuts the
-    // current line. A panel always centres it.
+    // this item while it fits; when the widget is too short to hold both the
+    // current line (with any secondary lyrics) and the next line, the next
+    // line is hidden so it never spills outside the plate. A panel always
+    // centres its block.
     // Keyed on the blocks in the two places, never on the incoming text, so
     // nothing moves before the switch that is to move it. With no current
-    // line the place keeps the height of the last one, so an interlude or
-    // the intro leaves the next line where it is.
+    // line the place keeps the height of the last one (clamped to keep the
+    // next line inside the lyric area), so an interlude or the intro leaves
+    // the next line where it is when there is room.
     readonly property real gap: Math.round(root.fontSize * 0.12)
     readonly property real lineBoxHeight: pool.count > 0 ? root.blocks()[0].lineHeight : 0
     readonly property real secondaryLineBoxHeight: pool.count > 0 ? root.blocks()[0].secondaryLineHeight : 0
+    readonly property real nextLineHeight: root.lineBoxHeight * root.nextLineScale
+    readonly property real incomingCurrentHeight: root.lyricText.length > 0
+        ? Math.max(
+              root.currentBlock && root.currentBlock.lyricText === root.lyricText
+                  && root.currentBlock.secondaryLyricText === root.secondaryLyricText
+                  ? root.currentBlock.height : 0,
+              root.lineBoxHeight + (root.secondaryLyricText.length > 0 ? root.secondaryLineBoxHeight : 0))
+        : 0
+    readonly property bool nextLineFits: root.height <= 0 || root.lineBoxHeight <= 0
+        || (root.incomingCurrentHeight > 0
+            ? root.incomingCurrentHeight + root.gap + root.nextLineHeight <= root.height + 0.5
+            : root.nextLineHeight <= root.height + 0.5)
+    readonly property string fittedNextText: root.nextLineFits ? root.nextText : ""
     property real lastCurrentHeight: 0
     readonly property real currentPlaceHeight: root.currentBlock ? root.currentBlock.height
         : root.lastCurrentHeight > 0 ? root.lastCurrentHeight : root.lineBoxHeight
-    readonly property real groupHeight: root.currentPlaceHeight
-        + (root.nextBlock ? root.gap + root.lineBoxHeight * root.nextLineScale : 0)
+    readonly property real activePlaceHeight: root.currentBlock ? root.currentBlock.height
+        : (root.height > 0 && root.nextBlock
+           ? Math.min(root.currentPlaceHeight, Math.max(0, root.height - root.gap - root.nextLineHeight))
+           : root.currentPlaceHeight)
+    readonly property real groupHeight: root.activePlaceHeight
+        + (root.nextBlock ? root.gap + root.nextLineHeight : 0)
     readonly property real currentY: root.panelMode || root.groupHeight <= root.height
         ? (root.height - root.groupHeight) / 2 : 0
-    readonly property real nextY: root.currentY + root.currentPlaceHeight + root.gap
+    readonly property real nextY: root.currentY + root.activePlaceHeight + root.gap
 
     // ---- Motion. Every moving value of every block is a tween over one
     // shared clock -- { from, to, t0, dur, kind } -- or a plain number at
@@ -376,7 +395,7 @@ Item {
         block.staticFit = true;
         block.words = [];
         block.secondaryLyricText = "";
-        block.lyricText = root.nextText;
+        block.lyricText = root.fittedNextText;
         block.role = "next";
         root.nextBlock = block;
     }
@@ -446,7 +465,7 @@ Item {
             && root.shownSecondaryLyric === root.secondaryLyricText
             && root.wordsKey(root.shownWords) === root.wordsKey(root.words)
             && root.shownLineIndex === root.currentLineIndex;
-        const nextSame = root.shownNextText === root.nextText;
+        const nextSame = root.shownNextText === root.fittedNextText;
         // A line arrives in sequence when its index and its text are both
         // those of the line that was next, with lyrics shown before and
         // after (lyricText is then LyricSource's currentText); the current
@@ -480,7 +499,7 @@ Item {
             root.shownSecondaryLyric = root.secondaryLyricText;
             root.shownWords = root.words;
         }
-        root.shownNextText = root.nextText;
+        root.shownNextText = root.fittedNextText;
 
         const mode = root.effectiveAnimationMode;
         if (mode === "none") {
@@ -515,7 +534,7 @@ Item {
             root.showCurrent(block);
             block.motion = root.restMotion("current");
         }
-        if (nextChanged && root.nextText.length > 0) {
+        if (nextChanged && root.fittedNextText.length > 0) {
             const block = root.acquire([]);
             root.showNext(block);
             block.motion = root.restMotion("next");
@@ -538,7 +557,7 @@ Item {
             root.showCurrent(block);
             root.fadeIn(block, "current");
         }
-        if (nextChanged && root.nextText.length > 0) {
+        if (nextChanged && root.fittedNextText.length > 0) {
             const block = root.acquire(busy);
             root.showNext(block);
             root.fadeIn(block, "next");
@@ -592,7 +611,7 @@ Item {
             busy.push(entering);
         }
         let emerging = null;
-        if (root.nextText.length > 0) {
+        if (root.fittedNextText.length > 0) {
             emerging = root.acquire(busy);
             root.showNext(emerging);
         }
@@ -623,25 +642,23 @@ Item {
     function placeInitially() {
         if (!root.placed && pool.count === pool.model) {
             root.placed = true;
+            root.shownText = root.lyricText;
+            root.shownSecondaryLyric = root.secondaryLyricText;
+            root.shownWords = root.words;
+            root.shownNextText = root.fittedNextText;
+            root.shownLineIndex = root.currentLineIndex;
+            root.shownNextLineIndex = root.nextLineIndex;
+            root.shownNextLineText = root.nextLineText;
+            root.shownLyrics = root.showingLyrics;
             root.snap(true, true);
         }
         return root.placed;
     }
-    Component.onCompleted: {
-        root.shownText = root.lyricText;
-        root.shownSecondaryLyric = root.secondaryLyricText;
-        root.shownWords = root.words;
-        root.shownNextText = root.nextText;
-        root.shownLineIndex = root.currentLineIndex;
-        root.shownNextLineIndex = root.nextLineIndex;
-        root.shownNextLineText = root.nextLineText;
-        root.shownLyrics = root.showingLyrics;
-        root.placeInitially();
-    }
+    Component.onCompleted: root.placeInitially()
     onLyricTextChanged: switchTimer.restart()
     onSecondaryLyricTextChanged: switchTimer.restart()
     onWordsChanged: switchTimer.restart()
-    onNextTextChanged: switchTimer.restart()
+    onFittedNextTextChanged: switchTimer.restart()
     onCurrentLineIndexChanged: switchTimer.restart()
     onNextLineIndexChanged: switchTimer.restart()
     onNextLineTextChanged: switchTimer.restart()
@@ -662,11 +679,10 @@ Item {
         onTriggered: root.switchLine()
     }
 
-    // Only the top edge is clipped, at clipTop, so a sung line leaving
-    // upwards does not draw over the track info; the bottom spills freely
-    // when the group does not fit (decision 80), and the particle layer
-    // below is outside this altogether. The blocks sit in `blocksOrigin`,
-    // which puts them back in this item's own coordinates.
+    // Top clip keeps leaving lines off the track info; bottom clip keeps
+    // lyrics and transition animations inside the widget's plate. The
+    // particle layer below is outside this altogether. The blocks sit in
+    // `blocksOrigin`, which puts them back in this item's own coordinates.
     Item {
         id: stage
         objectName: "lyricClip"
@@ -674,7 +690,7 @@ Item {
         x: -stage.margin
         y: root.clipTop
         width: root.width + 2 * stage.margin
-        height: root.height - root.clipTop + stage.margin
+        height: Math.max(0, root.clipBottom - root.clipTop)
         clip: true
 
         Item {
