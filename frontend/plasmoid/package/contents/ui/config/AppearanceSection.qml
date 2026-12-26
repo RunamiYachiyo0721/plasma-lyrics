@@ -375,12 +375,15 @@ Kirigami.FormLayout {
         objectName: "secondaryLyricSourceComboBox"
         Kirigami.FormData.label: i18n("Secondary lyrics:")
         model: [i18n("Translation"), i18n("Romanization"),
+                i18n("Romanization and translation"),
                 i18nc("@item:inlistbox secondary lyrics source", "None")]
         // What LyricsView shows for each value, an unknown one included.
-        currentIndex: root.secondaryLyricSource === "none"
-            ? 2
-            : (root.secondaryLyricSource === "romanization" ? 1 : 0)
-        onActivated: index => root.secondaryLyricSourceEdited(["translation", "romanization", "none"][index])
+        currentIndex: {
+            const idx = ["translation", "romanization", "both", "none"].indexOf(root.secondaryLyricSource);
+            return idx >= 0 ? idx : 0;
+        }
+        onActivated: index => root.secondaryLyricSourceEdited(
+            ["translation", "romanization", "both", "none"][index])
     }
     QQC2.CheckBox {
         objectName: "secondaryLyricColorCheckBox"

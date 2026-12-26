@@ -8,6 +8,7 @@ Item {
 
     property string lyricText: ""
     property string secondaryLyricText: ""
+    property string tertiaryLyricText: ""
     property color textColor: "white"
     property color secondaryLyricColor: Qt.rgba(root.textColor.r, root.textColor.g,
                                                 root.textColor.b, 0.68)
@@ -121,6 +122,7 @@ Item {
     // properties above do (switchTimer).
     property string shownText: ""
     property string shownSecondaryLyric: ""
+    property string shownTertiaryLyric: ""
     property var shownWords: []
     property string shownNextText: ""
     // What the last switch saw, for telling the next one apart. Taken after the
@@ -177,13 +179,18 @@ Item {
     readonly property real gap: Math.round(root.fontSize * 0.12)
     readonly property real lineBoxHeight: pool.count > 0 ? root.blocks()[0].lineHeight : 0
     readonly property real secondaryLineBoxHeight: pool.count > 0 ? root.blocks()[0].secondaryLineHeight : 0
+    readonly property real dualSecondaryBoxHeight: pool.count > 0 ? root.blocks()[0].dualSecondaryHeight : 0
     readonly property real nextLineHeight: root.lineBoxHeight * root.nextLineScale
+    readonly property real incomingSecondaryHeight: root.tertiaryLyricText.length > 0
+        ? root.dualSecondaryBoxHeight
+        : (root.secondaryLyricText.length > 0 ? root.secondaryLineBoxHeight : 0)
     readonly property real incomingCurrentHeight: root.lyricText.length > 0
         ? Math.max(
               root.currentBlock && root.currentBlock.lyricText === root.lyricText
                   && root.currentBlock.secondaryLyricText === root.secondaryLyricText
+                  && root.currentBlock.tertiaryLyricText === root.tertiaryLyricText
                   ? root.currentBlock.height : 0,
-              root.lineBoxHeight + (root.secondaryLyricText.length > 0 ? root.secondaryLineBoxHeight : 0))
+              root.lineBoxHeight + root.incomingSecondaryHeight)
         : 0
     readonly property bool nextLineFits: root.height <= 0 || root.lineBoxHeight <= 0
         || (root.incomingCurrentHeight > 0
@@ -317,6 +324,7 @@ Item {
         block.releaseAtMs = Infinity;
         block.lyricText = "";
         block.secondaryLyricText = "";
+        block.tertiaryLyricText = "";
         block.words = [];
         block.staticFit = false;
         block.motion = root.restMotion("current");
@@ -356,6 +364,7 @@ Item {
         block.staticFit = false;
         block.words = root.words;
         block.secondaryLyricText = root.secondaryLyricText;
+        block.tertiaryLyricText = root.tertiaryLyricText;
         block.lyricText = root.lyricText;
         block.role = "current";
         root.currentBlock = block;
@@ -364,6 +373,7 @@ Item {
         block.staticFit = true;
         block.words = [];
         block.secondaryLyricText = "";
+        block.tertiaryLyricText = "";
         block.lyricText = root.fittedNextText;
         block.role = "next";
         root.nextBlock = block;
@@ -428,6 +438,7 @@ Item {
         }
         const currentSame = root.shownText === root.lyricText
             && root.shownSecondaryLyric === root.secondaryLyricText
+            && root.shownTertiaryLyric === root.tertiaryLyricText
             && root.wordsKey(root.shownWords) === root.wordsKey(root.words)
             && root.shownLineIndex === root.currentLineIndex;
         const nextSame = root.shownNextText === root.fittedNextText;
@@ -461,6 +472,7 @@ Item {
             particles.detach();
             root.shownText = root.lyricText;
             root.shownSecondaryLyric = root.secondaryLyricText;
+            root.shownTertiaryLyric = root.tertiaryLyricText;
             root.shownWords = root.words;
         }
         root.shownNextText = root.fittedNextText;
@@ -601,6 +613,7 @@ Item {
             root.placed = true;
             root.shownText = root.lyricText;
             root.shownSecondaryLyric = root.secondaryLyricText;
+            root.shownTertiaryLyric = root.tertiaryLyricText;
             root.shownWords = root.words;
             root.shownNextText = root.fittedNextText;
             root.shownLineIndex = root.currentLineIndex;
@@ -614,6 +627,7 @@ Item {
     Component.onCompleted: root.placeInitially()
     onLyricTextChanged: switchTimer.restart()
     onSecondaryLyricTextChanged: switchTimer.restart()
+    onTertiaryLyricTextChanged: switchTimer.restart()
     onWordsChanged: switchTimer.restart()
     onFittedNextTextChanged: switchTimer.restart()
     onCurrentLineIndexChanged: switchTimer.restart()

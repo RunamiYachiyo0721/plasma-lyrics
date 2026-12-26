@@ -22,8 +22,9 @@ Item {
     property int fontWeight: Font.Normal
     property string overflowMode: "fit"
     property string animationMode: "slide"
-    // DESIGN.md decision 78: "translation", "romanization" or "none". Any other
-    // value shows the translation, as the appearance pages' combo box reads it.
+    // DESIGN.md decision 78: "translation", "romanization", "both" or "none".
+    // Any other value shows the translation, as the appearance pages' combo box
+    // reads it.
     property string secondaryLyricSource: "translation"
     property bool secondaryLyricColorEnabled: false
     property color secondaryLyricColor: "#adfffaf5"
@@ -153,14 +154,35 @@ Item {
         if (source.lyricState === "filtered") return "";
         return source.currentText;
     }
-    // A line with no romanization leaves the secondary lyrics empty rather than
-    // falling back to the translation, which would make the setting mean two
-    // different things depending on the track.
+    // Drop a romanization identical to the main lyric line (for example an
+    // English phrase in a bilingual song) so it is not repeated underneath.
+    readonly property string effectiveRomanization: {
+        const roma = source.currentRomanization;
+        if (roma.length === 0) return "";
+        if (roma.trim().toLowerCase() === source.currentText.trim().toLowerCase()) return "";
+        return roma;
+    }
+    // In "both" mode, stack romanization above translation when both are
+    // present and distinct; when only one exists, show it in the primary
+    // secondary slot at full secondary size. In single modes, leave empty
+    // rather than falling back to the other annotation.
+    readonly property bool dualSecondaryLines: root.secondaryLyricSource === "both"
+        && source.lyricState === "ok"
+        && root.effectiveRomanization.length > 0
+        && source.currentTranslation.length > 0
+        && root.effectiveRomanization.trim().toLowerCase()
+           !== source.currentTranslation.trim().toLowerCase()
     readonly property string effectiveSecondaryLyric: {
         if (root.secondaryLyricSource === "none" || source.lyricState !== "ok") return "";
-        return root.secondaryLyricSource === "romanization"
-            ? source.currentRomanization : source.currentTranslation;
+        if (root.secondaryLyricSource === "romanization") return root.effectiveRomanization;
+        if (root.secondaryLyricSource === "both") {
+            return root.effectiveRomanization.length > 0
+                ? root.effectiveRomanization : source.currentTranslation;
+        }
+        return source.currentTranslation;
     }
+    readonly property string effectiveTertiaryLyric: root.dualSecondaryLines
+        ? source.currentTranslation : ""
     readonly property color effectiveSecondaryLyricColor: root.secondaryLyricColorEnabled
         ? root.secondaryLyricColor
         : Qt.rgba(root.textColor.r, root.textColor.g, root.textColor.b, 0.68)
@@ -307,7 +329,8 @@ Item {
     // it while it is open.
     readonly property real nextLineRoom: trackInfo.implicitHeight + 2 * root.baseMargin
         + lyric.lineBoxHeight
-        + (root.secondaryLyricSource !== "none" ? lyric.secondaryLineBoxHeight : 0)
+        + (root.secondaryLyricSource === "both" ? lyric.dualSecondaryBoxHeight
+           : root.secondaryLyricSource !== "none" ? lyric.secondaryLineBoxHeight : 0)
         + lyric.gap + lyric.lineBoxHeight * lyric.nextLineScale
     // QQuickLayouts never renders an item below its own Layout.minimumWidth
     // regardless of preferredWidth, so this floor must never sit above a
@@ -399,6 +422,7 @@ Item {
             Layout.fillHeight: true
             lyricText: root.effectiveText
             secondaryLyricText: root.effectiveSecondaryLyric
+            tertiaryLyricText: root.effectiveTertiaryLyric
             textColor: root.textColor
             secondaryLyricColor: root.effectiveSecondaryLyricColor
             strokeEnabled: root.strokeEnabled

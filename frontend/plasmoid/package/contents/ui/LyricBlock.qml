@@ -7,6 +7,7 @@ Item {
 
     property string lyricText: ""
     property string secondaryLyricText: ""
+    property string tertiaryLyricText: ""
     property color textColor: "white"
     // Defaults to the alpha the secondary lyrics take from the text colour
     // while their own colour is off.
@@ -54,10 +55,15 @@ Item {
     // the effect.
     property real blurPadding: 0
 
-    implicitHeight: origin.implicitHeight + (secondaryLyric.visible ? secondaryLyric.implicitHeight : 0)
+    implicitHeight: origin.implicitHeight
+        + (secondaryLyric.visible ? secondaryLyric.implicitHeight : 0)
+        + (tertiaryLyric.visible ? tertiaryLyric.implicitHeight : 0)
     height: implicitHeight
     readonly property real lineHeight: origin.lineHeight
-    readonly property real secondaryLineHeight: secondaryLyric.lineHeight
+    readonly property real secondaryLineHeight: Math.ceil(root.secondaryLyricFontSize * root.lineHeightFactor)
+    readonly property real dualSecondaryHeight:
+        Math.ceil(Math.max(10, Math.round(root.secondaryLyricFontSize * 0.8)) * root.lineHeightFactor)
+        + Math.ceil(root.secondaryLyricFontSize * root.lineHeightFactor)
 
     // For AnimatedLyric's particle layer (DESIGN.md decision 77). Only the
     // lyric itself spawns particles, never the secondary lyrics.
@@ -113,7 +119,9 @@ Item {
 
         // The secondary lyrics stay whole-line on purpose: word timings belong
         // to the lyric itself, and neither a translation nor a romanization
-        // line is aligned to them (DESIGN.md 26).
+        // line is aligned to them (DESIGN.md 26). When tertiaryLyricText is
+        // also present ("both" mode), this line holds the romanization slightly
+        // smaller and softer above the translation.
         LyricLine {
             id: secondaryLyric
             x: root.blurPadding
@@ -122,6 +130,30 @@ Item {
             visible: root.secondaryLyricText.length > 0
             opacity: root.secondaryLyricOpacity
             lineText: root.secondaryLyricText
+            textColor: root.tertiaryLyricText.length > 0
+                ? Qt.rgba(root.secondaryLyricColor.r, root.secondaryLyricColor.g,
+                          root.secondaryLyricColor.b, root.secondaryLyricColor.a * 0.82)
+                : root.secondaryLyricColor
+            strokeEnabled: root.strokeEnabled
+            strokeColor: root.strokeColor
+            fontFamily: root.secondaryLyricFontFamily
+            fontSize: root.tertiaryLyricText.length > 0
+                ? Math.max(10, Math.round(root.secondaryLyricFontSize * 0.8))
+                : root.secondaryLyricFontSize
+            fontWeight: root.secondaryLyricFontWeight
+            fontItalic: root.secondaryLyricFontItalic
+            overflowMode: root.overflowMode
+            lineHeightFactor: root.lineHeightFactor
+        }
+
+        LyricLine {
+            id: tertiaryLyric
+            x: root.blurPadding
+            y: root.blurPadding + origin.height + (secondaryLyric.visible ? secondaryLyric.height : 0)
+            width: root.width
+            visible: root.tertiaryLyricText.length > 0
+            opacity: root.secondaryLyricOpacity
+            lineText: root.tertiaryLyricText
             textColor: root.secondaryLyricColor
             strokeEnabled: root.strokeEnabled
             strokeColor: root.strokeColor

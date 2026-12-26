@@ -41,7 +41,7 @@
     <entry name="desktopShowNextLine" type="Bool"><default>true</default></entry>
     <entry name="desktopNextLineBlur" type="Int"><default>25</default></entry>
     <!-- DESIGN.md decision 78: what the secondary lyrics under each line
-         show, translation, romanization or none. -->
+         show, translation, romanization, both or none. -->
     <entry name="desktopSecondaryLyricSource" type="String"><default>translation</default></entry>
     <entry name="desktopSecondaryLyricColorEnabled" type="Bool"><default>false</default></entry>
     <!-- Matches the alpha the secondary lyrics take from the text colour while

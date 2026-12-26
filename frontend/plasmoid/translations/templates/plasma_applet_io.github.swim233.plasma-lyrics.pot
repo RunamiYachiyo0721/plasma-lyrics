@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-27 02:49+0800\n"
+"POT-Creation-Date: 2026-12-27 03:05+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -40,24 +40,24 @@ msgstr ""
 msgid "Diagnostics"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/LyricsView.qml:66
+#: frontend/plasmoid/package/contents/ui/LyricsView.qml:67
 #: frontend/plasmoid/package/contents/ui/main.qml:295
 #: frontend/plasmoid/package/contents/ui/main.qml:380
 #: frontend/plasmoid/package/contents/ui/config/ConfigText.qml:47
 msgid "No media is playing"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/LyricsView.qml:148
+#: frontend/plasmoid/package/contents/ui/LyricsView.qml:149
 msgid "Searching for lyrics…"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/LyricsView.qml:366
+#: frontend/plasmoid/package/contents/ui/LyricsView.qml:389
 msgid ""
 "The lyrics service stopped. Restart it with:\n"
 "systemctl --user restart plasma-lyricsd"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/LyricsView.qml:367
+#: frontend/plasmoid/package/contents/ui/LyricsView.qml:390
 msgid ""
 "The lyrics service is not running. Start it with:\n"
 "systemctl --user enable --now plasma-lyricsd"
@@ -191,24 +191,24 @@ msgid "Background color:"
 msgstr ""
 
 #: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:274
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:622
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:625
 msgid "Text color:"
 msgstr ""
 
 #: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:280
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:410
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:413
 #: frontend/plasmoid/package/contents/ui/config/TrackInfoSection.qml:76
 msgid "Font:"
 msgstr ""
 
 #: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:292
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:421
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:424
 #: frontend/plasmoid/package/contents/ui/config/TrackInfoSection.qml:90
 msgid "Font size:"
 msgstr ""
 
 #: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:300
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:430
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:433
 #: frontend/plasmoid/package/contents/ui/config/TrackInfoSection.qml:99
 msgid "Font weight:"
 msgstr ""
@@ -224,12 +224,12 @@ msgid "%1%"
 msgstr ""
 
 #: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:325
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:628
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:631
 msgid "Outline:"
 msgstr ""
 
 #: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:330
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:634
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:637
 msgid "Outline color:"
 msgstr ""
 
@@ -296,165 +296,169 @@ msgid "Romanization"
 msgstr ""
 
 #: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:378
+msgid "Romanization and translation"
+msgstr ""
+
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:379
 msgctxt "@item:inlistbox secondary lyrics source"
 msgid "None"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:387
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:390
 msgid "Secondary lyrics color:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:389
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:392
 msgid "Set it separately from the main lyrics color"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:395
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:607
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:398
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:610
 msgid "Color:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:402
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:405
 msgid "Secondary lyrics font:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:404
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:407
 msgid "Set it separately from the main lyrics"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:440
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:443
 msgid "Italic:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:448
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:451
 msgid "Word-by-word"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:451
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:454
 msgid "Word-by-word lyrics:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:452
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:455
 msgid "Highlight each word as it is sung"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:478
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:481
 msgid ""
 "Turn this on for word-by-word lyrics. The lyrics source has to support it "
 "(QQ Music and AMLL are the recommended first choices)."
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:481
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:484
 msgid "Simulate timing:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:485
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:488
 msgid ""
 "Turn on simulated word-by-word for lyrics sources that do not support it"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:496
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:499
 msgid ""
 "With this on, the word-by-word effect is simulated from the line timings, so "
 "it is less accurate."
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:501
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:504
 msgid "Word colors:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:503
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:506
 msgid "Use separate word colors"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:508
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:511
 msgid "Upcoming words:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:514
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:517
 msgid "Current word:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:520
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:523
 msgid "Sung words:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:525
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:528
 msgid "Lift:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:530
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:533
 msgid "Raise the word being sung"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:531
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:534
 msgid "Not available in a panel, which sets the widget height"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:535
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:538
 msgid "Lift height:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:543
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:546
 #, javascript-format
 msgctxt "@item:valuesuffix lift height as a percentage of the font size"
 msgid "%1%"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:546
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:549
 msgid "Brightening:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:548
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:551
 msgid "Brighten the word being sung"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:553
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:556
 msgid "Brightness:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:560
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:563
 #, javascript-format
 msgctxt "@item:valuesuffix how far the sung word is brightened"
 msgid "%1%"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:563
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:566
 msgid "Blurred glow:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:565
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:568
 msgid "Turn on lyric glow"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:577
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:580
 msgid ""
 "With this on, a glow is overlaid on word-by-word lyrics for a more elegant "
 "look, at a slight performance cost."
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:581
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:584
 msgid "Particles:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:583
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:586
 msgid "Turn on lyric particle animation"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:595
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:598
 msgid ""
 "With this on, particles show the live progress of word-by-word lyrics, at a "
 "slight performance cost."
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:599
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:602
 msgid "Particle color:"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:601
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:604
 msgid "Use a separate particle color"
 msgstr ""
 
-#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:618
+#: frontend/plasmoid/package/contents/ui/config/AppearanceSection.qml:621
 msgid "Track info colors"
 msgstr ""
 
