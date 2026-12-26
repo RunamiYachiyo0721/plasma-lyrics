@@ -118,22 +118,13 @@ Item {
             * (1 - root.stepResponse(t - endMs, root.liftReleaseOmega));
     }
 
-    // Two overflow modes word rendering cannot take over.
-    //
-    // "wrap": the words are a single horizontal run, and two runs stacked by a
-    // positioner cannot reproduce the centred two-line block Text.WordWrap
-    // lays out.
-    //
-    // "fit"/"elide" on a line that cannot be made to fit even at
-    // minimumPixelSize: the row would stay wider than the item and the clip
-    // would cut off its tail, and the word being sung with it, with no
-    // ellipsis and no scrolling to bring it back. The comparison uses only
-    // values that exist before any delegate does, not `wordRow.width >
-    // root.width`, because the Repeater's model depends on this property and
-    // that loops.
+    // Word rendering handles "fit" (when the line fits above minimumPixelSize),
+    // "marquee" (active-word scrolling), and "wrap" (1-2 centred lines). Only
+    // "fit"/"elide" lines that cannot fit even at minimumPixelSize fall back to
+    // whole-line rendering for ellipsis. The width check uses TextMetrics before
+    // any delegate exists so Repeater.model never depends on delegate widths.
     readonly property bool wordMode: !root.staticFit && root.words.length > 0
-        && root.layoutMode !== "wrap"
-        && (root.layoutMode === "marquee" || root.width <= 0
+        && (root.layoutMode === "marquee" || root.layoutMode === "wrap" || root.width <= 0
             || metrics.width * root.minimumPixelSize / root.fontSize <= root.width)
 
     // Room for a lifted word, the spring's peak included; glyphSpill below
@@ -141,11 +132,22 @@ Item {
     // alone, never on whether this song happens to carry words -- otherwise the
     // text baseline would hop every time playback moved between a word-timed
     // source and a plain one.
-    readonly property real liftHeadroom: root.liftEnabled && root.overflowMode !== "wrap"
+    readonly property real singleLineHeight: Math.ceil(fontSize * root.lineHeightFactor)
+    readonly property real liftHeadroom: root.liftEnabled
         ? Math.ceil(root.fontSize * root.liftEm * (1 + root.liftOvershoot))
         : 0
-    readonly property real lineHeight: Math.ceil(fontSize * root.lineHeightFactor) + root.liftHeadroom
-    implicitHeight: root.layoutMode === "wrap" ? Math.min(mainText.implicitHeight, lineHeight * 2) : lineHeight
+    readonly property real lineHeight: root.singleLineHeight + root.liftHeadroom
+    implicitHeight: {
+        if (root.layoutMode !== "wrap") {
+            return root.lineHeight;
+        }
+        if (root.wordMode) {
+            return root.singleLineHeight * root.wrappedLineCount + root.liftHeadroom;
+        }
+        return Math.max(root.lineHeight,
+                        Math.min(Math.ceil(mainText.implicitHeight), root.singleLineHeight * 2)
+                        + root.liftHeadroom);
+    }
     height: implicitHeight
 
     readonly property int minimumPixelSize: Math.round(root.fontSize * 0.6)
@@ -179,7 +181,7 @@ Item {
     }
 
     readonly property real glyphSpill: Math.max(0,
-        (Math.ceil(fontMetrics.height) - (root.height - root.liftHeadroom)) / 2)
+        (Math.ceil(fontMetrics.height) - root.singleLineHeight) / 2)
     readonly property real contentTop: root.liftHeadroom + root.glyphSpill
 
     // The size "fit" draws the whole line in, read back from the whole-line
@@ -197,7 +199,152 @@ Item {
         ? root.fontSize
         : mainText.fontInfo.pixelSize
 
-    readonly property real contentWidth: root.wordMode ? wordRow.width : mainText.implicitWidth
+    property real wordContentWidth: 0
+    property int wrappedLineCount: 1
+    property bool wordLayoutPending: false
+
+    function scheduleWordLayout() {
+        if (!root.wordLayoutPending) {
+            root.wordLayoutPending = true;
+            Qt.callLater(root.runScheduledWordLayout);
+        }
+    }
+    function runScheduledWordLayout() {
+        root.wordLayoutPending = false;
+        root.layoutWords();
+    }
+    function isWordChar(ch) {
+        return /[A-Za-z0-9'’\-]/.test(ch);
+    }
+    function isClosingPunct(ch) {
+        return /[.,!?;:)\]}、。，．！？…」』】》〉]/.test(ch);
+    }
+
+    // Lays out word delegates imperatively so single-line ("fit"/"marquee") and
+    // two-line centred ("wrap") share one pool without binding loops.
+    function layoutWords() {
+        const count = wordRepeater.count;
+        if (!root.wordMode || count === 0 || !root.words || count !== root.words.length) {
+            root.wordContentWidth = 0;
+            root.wrappedLineCount = 1;
+            return;
+        }
+        const items = [];
+        let totalWidth = 0;
+        for (let i = 0; i < count; ++i) {
+            const item = wordRepeater.itemAt(i);
+            if (!item) {
+                return;
+            }
+            items.push(item);
+            totalWidth += item.width;
+        }
+
+        if (root.layoutMode !== "wrap" || root.width <= 0 || totalWidth <= root.width) {
+            let cx = root.layoutMode === "wrap" && root.width > 0
+                ? Math.max(0, (root.width - totalWidth) / 2)
+                : 0;
+            for (let i = 0; i < items.length; ++i) {
+                items[i].x = cx;
+                items[i].y = 0;
+                cx += items[i].width;
+            }
+            root.wordContentWidth = totalWidth;
+            root.wrappedLineCount = 1;
+        } else {
+            // Keep contiguous Latin word fragments and closing punctuation
+            // attached to their predecessor so wrapping breaks cleanly.
+            const units = [];
+            for (let i = 0; i < items.length; ++i) {
+                const text = root.words[i].text || "";
+                const prevText = i > 0 ? (root.words[i - 1].text || "") : "";
+                const attach = units.length > 0 && text.length > 0
+                    && (root.isClosingPunct(text[0])
+                        || (prevText.length > 0
+                            && !/\s$/.test(prevText)
+                            && root.isWordChar(prevText[prevText.length - 1])
+                            && root.isWordChar(text[0])));
+                if (attach) {
+                    const u = units[units.length - 1];
+                    u.end = i + 1;
+                    u.width += items[i].width;
+                } else {
+                    units.push({ start: i, end: i + 1, width: items[i].width });
+                }
+            }
+
+            let splitIndex = items.length;
+            let line1Acc = 0;
+            for (let u = 0; u < units.length; ++u) {
+                if (line1Acc > 0 && line1Acc + units[u].width > root.width) {
+                    splitIndex = units[u].start;
+                    break;
+                }
+                if (line1Acc === 0 && units[u].width > root.width) {
+                    let w = 0;
+                    splitIndex = units[u].end;
+                    for (let k = units[u].start; k < units[u].end; ++k) {
+                        if (w > 0 && w + items[k].width > root.width) {
+                            splitIndex = k;
+                            break;
+                        }
+                        w += items[k].width;
+                    }
+                    break;
+                }
+                line1Acc += units[u].width;
+            }
+
+            let line1VisEnd = splitIndex;
+            while (line1VisEnd > 0 && /^\s+$/.test(root.words[line1VisEnd - 1].text || "")) {
+                --line1VisEnd;
+            }
+            let line1Width = 0;
+            for (let i = 0; i < line1VisEnd; ++i) {
+                line1Width += items[i].width;
+            }
+            let line2VisStart = splitIndex;
+            while (line2VisStart < items.length && /^\s+$/.test(root.words[line2VisStart].text || "")) {
+                ++line2VisStart;
+            }
+            let line2Width = 0;
+            for (let i = line2VisStart; i < items.length; ++i) {
+                line2Width += items[i].width;
+            }
+
+            let x1 = Math.max(0, (root.width - line1Width) / 2);
+            for (let i = 0; i < splitIndex; ++i) {
+                items[i].x = x1;
+                items[i].y = 0;
+                if (i < line1VisEnd) {
+                    x1 += items[i].width;
+                }
+            }
+
+            let x2 = Math.max(0, (root.width - line2Width) / 2);
+            for (let i = splitIndex; i < items.length; ++i) {
+                items[i].x = x2;
+                items[i].y = root.singleLineHeight;
+                if (i >= line2VisStart) {
+                    x2 += items[i].width;
+                }
+            }
+
+            root.wordContentWidth = Math.max(line1Width, line2Width);
+            root.wrappedLineCount = splitIndex < items.length ? 2 : 1;
+        }
+
+        if (root.particlesWanted) {
+            ++root.particleLayoutRevision;
+        }
+    }
+
+    onWidthChanged: root.layoutWords()
+    onLayoutModeChanged: root.layoutWords()
+    onSingleLineHeightChanged: root.layoutWords()
+    onWordModeChanged: root.layoutWords()
+
+    readonly property real contentWidth: root.wordMode ? root.wordContentWidth : mainText.implicitWidth
 
     // The scroll position lives here, not on mainText.x, so that x stays a
     // binding. An animation that writes a property directly owns it until
@@ -279,7 +426,7 @@ Item {
     // to stay a plain property, while this one is a binding with a Behavior
     // intercepting it, and one property cannot be both.
     property real wordScrollOffset: root.marqueeApplies && root.wordMode && root.activeWordItem
-        ? Math.max(Math.min(0, root.width - wordRow.width),
+        ? Math.max(Math.min(0, root.width - root.wordContentWidth),
                    Math.min(0, root.width / 2
                                - (root.activeWordItem.x + root.activeWordItem.width / 2)))
         : 0
@@ -339,7 +486,7 @@ Item {
     // wordRow.x`, because once marqueeApplies has been false particleLine goes
     // on re-running as the scroll moves wordRow.x, although that branch is no
     // longer taken.
-    readonly property real particleRowX: root.marqueeApplies ? 0 : wordRow.x
+    readonly property real particleRowX: root.marqueeApplies || root.layoutMode === "wrap" ? 0 : wordRow.x
     readonly property real particleScrollOffset: root.marqueeApplies ? root.wordScrollOffset : 0
 
     // Not Qt.lighter(), because it raises HSV value, and the colours this is
@@ -418,28 +565,31 @@ Item {
             verticalAlignment: Text.AlignVCenter
         }
 
-        Row {
+        Item {
             id: wordRow
             visible: root.wordMode
-            onPositioningComplete: {
-                if (root.particlesWanted) {
-                    ++root.particleLayoutRevision;
-                }
-            }
-            x: root.marqueeApplies ? root.wordScrollOffset : Math.max(0, (root.width - width) / 2)
+            x: root.layoutMode === "wrap"
+                ? 0
+                : (root.marqueeApplies
+                   ? root.wordScrollOffset
+                   : Math.max(0, (root.width - root.wordContentWidth) / 2))
             y: root.contentTop
+            width: root.layoutMode === "wrap" ? root.width : root.wordContentWidth
             height: root.height - root.liftHeadroom
 
             Repeater {
                 id: wordRepeater
                 model: root.wordMode ? root.words : []
+                onModelChanged: root.layoutWords()
+                onCountChanged: root.layoutWords()
 
                 delegate: Item {
                     id: word
                     required property var modelData
 
                     width: glyph.implicitWidth
-                    height: wordRow.height
+                    height: root.singleLineHeight
+                    onWidthChanged: root.scheduleWordLayout()
 
                     readonly property bool started: root.positionMs >= modelData.startMs
                     readonly property bool finished: root.positionMs >= modelData.endMs

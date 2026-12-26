@@ -334,7 +334,7 @@ void WordParticleLayer::measureLine()
         measured.inkWidth = m_inkWidths.at(i);
         if (const auto *item = qobject_cast<QQuickItem *>(word.value(QStringLiteral("item")).value<QObject *>())) {
             measured.x = item->x();
-            measured.baseline = item->baselineOffset();
+            measured.baseline = item->y() + item->baselineOffset();
         } else {
             measured.x = word.value(QStringLiteral("x")).toDouble();
             measured.baseline = word.value(QStringLiteral("baseline")).toDouble();
