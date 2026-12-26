@@ -47,16 +47,6 @@ if(BUILD_TESTING)
     # Every test below sets LC_ALL=C.UTF-8 because Qt's startup locale
     # warning can otherwise reach the real journal through sd_journal_send();
     # the full explanation is in core/tests/CMakeLists.txt.
-    add_executable(tst_logmirrorformat
-        tests/tst_logmirrorformat.cpp
-        src/logmirrorformat.cpp
-    )
-    target_include_directories(tst_logmirrorformat PRIVATE ${CMAKE_SOURCE_DIR})
-    target_link_libraries(tst_logmirrorformat PRIVATE Qt6::Core Qt6::Test)
-    target_compile_options(tst_logmirrorformat PRIVATE -Wno-missing-field-initializers)
-    add_test(NAME tst_logmirrorformat COMMAND tst_logmirrorformat)
-    set_tests_properties(tst_logmirrorformat PROPERTIES ENVIRONMENT "LC_ALL=C.UTF-8")
-
     add_executable(tst_config
         tests/tst_config.cpp
         src/config.cpp

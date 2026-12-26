@@ -153,7 +153,7 @@
 - `core/`：各歌词格式解析、时间轴与提前进场、模拟逐字、匹配打分、SQLite 存储、代理与列表配置
 - `providers/`：MPRIS 结构化/eLRC、本地源、网易云 EAPI、AMLL、QQ 与五个外部逐字源
 - `daemon/`：私有 D-Bus 会话总线上的 MPRIS 发现与生命周期、解析编排、控制接口与快照往返
-- `frontend/`：KConfig schema 校验（`tst_configschema`）、主题迁移与配色、待唱行与裁切、粒子数学与渲染节点、偏移与设置页零绑定循环检查，以及 Qt 6 `qmllint` 与翻译覆盖校验
+- `frontend/`：后端配置与全局偏移读写、状态快照消费（`LyricSource`），以及 Qt 6 `qmllint` 与翻译覆盖校验
 
 ## 7. 明确不做的事项
 
