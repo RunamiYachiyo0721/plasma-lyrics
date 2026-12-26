@@ -474,7 +474,10 @@ int main(int argc, char **argv)
                                .album = QString(),
                                .lengthMs = explainLengthMs,
                                .platformIds = {},
-                               .mediaSrc = QString()};
+                               .mediaSrc = QString(),
+                               .mprisService = QString(),
+                               .mprisStructuredLyrics = {},
+                               .mprisAsText = QString()};
         return explainProviders(application, query, providers,
                                 parser.value(QStringLiteral("platform"))
                                     == QStringLiteral("apple"));
