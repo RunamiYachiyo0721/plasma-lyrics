@@ -16,7 +16,9 @@ private Q_SLOTS:
             R"({"startMs":1000,"endMs":3000,"text":"Hello world","translation":"你好世界",)"
             R"("romanization":"he lo wo rld","words":[)"
             R"({"startMs":1000,"endMs":1800,"text":"Hello "},)"
-            R"({"startMs":1800,"endMs":3000,"text":"world"}]}]})");
+            R"({"startMs":1800,"endMs":3000,"text":"world"}]},)"
+            R"({"startMs":3500,"endMs":5000,"text":"我歌你可曾聆听","translation":"我歌你可曾聆听",)"
+            R"("words":[{"startMs":3500,"endMs":5000,"text":"我歌你可曾聆听"}]}]})");
 
         MprisProvider provider;
         QVERIFY(provider.isLiveSource());
@@ -40,7 +42,7 @@ private Q_SLOTS:
         QVERIFY(fetchResult.document.has_value());
         const LyricDocument &doc = *fetchResult.document;
         QVERIFY(doc.hasWords);
-        QCOMPARE(doc.lines.size(), 1);
+        QCOMPARE(doc.lines.size(), 2);
         QCOMPARE(doc.lines.first().startMs, 1000);
         QCOMPARE(doc.lines.first().endMs, 3000);
         QCOMPARE(doc.lines.first().text, QStringLiteral("Hello world"));
@@ -50,6 +52,7 @@ private Q_SLOTS:
         QCOMPARE(doc.lines.first().words->size(), 2);
         QCOMPARE(doc.lines.first().words->at(0).text, QStringLiteral("Hello "));
         QCOMPARE(doc.lines.first().words->at(1).endMs, 3000);
+        QVERIFY(!doc.lines[1].translation.has_value());
     }
 
     void fallsBackToEnhancedAndPlainAsText()

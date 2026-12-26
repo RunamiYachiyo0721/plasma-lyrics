@@ -87,7 +87,8 @@ void attachAnnotationsByTime(LyricLines &lines, const LyricLines &annotations, b
         }
         qsizetype matchedIndex = -1;
         if (const LyricLine *candidate = nearestAnnotation(annotations, line.startMs, used, &matchedIndex)) {
-            if (candidate->text != line.text) {
+            if (romanization
+                || candidate->text.simplified().compare(line.text.simplified(), Qt::CaseInsensitive) != 0) {
                 slot = candidate->text;
                 used[matchedIndex] = true;
             }
@@ -114,7 +115,8 @@ void attachFallbackLrcAnnotations(LyricLines &lines, const LyricLines &reference
             if (candidate.credit || candidate.text.simplified() != normalized) {
                 continue;
             }
-            if (!line.translation && candidate.translation && !isPlaceholderAnnotation(*candidate.translation)) {
+            if (!line.translation && candidate.translation && !isPlaceholderAnnotation(*candidate.translation)
+                && candidate.translation->simplified().compare(normalized, Qt::CaseInsensitive) != 0) {
                 line.translation = *candidate.translation;
             }
             if (!line.romanization && candidate.romanization && !isPlaceholderAnnotation(*candidate.romanization)) {

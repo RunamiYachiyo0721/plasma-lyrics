@@ -228,7 +228,7 @@ std::optional<LyricDocument> parseEnhancedLrc(QStringView asText)
                 }
             } else {
                 auto line = first;
-                if (second.text != first.text) {
+                if (second.text.simplified().compare(first.text.simplified(), Qt::CaseInsensitive) != 0) {
                     line.translation = second.text;
                 }
                 collapsed.append(std::move(line));
@@ -338,8 +338,9 @@ std::optional<LyricDocument> MprisProvider::parseStructuredLyrics(QStringView js
         line.text = text;
         line.credit = obj.value(QStringLiteral("credit")).toBool(false);
 
-        const QString translation = obj.value(QStringLiteral("translation")).toString();
-        if (!translation.trimmed().isEmpty()) {
+        const QString translation = obj.value(QStringLiteral("translation")).toString().trimmed();
+        if (!translation.isEmpty()
+            && translation.simplified().compare(text.trimmed().simplified(), Qt::CaseInsensitive) != 0) {
             line.translation = translation;
         }
         const QString romanization = obj.value(QStringLiteral("romanization")).toString();

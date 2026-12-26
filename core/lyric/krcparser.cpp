@@ -121,7 +121,9 @@ LyricDocument KrcParser::parse(QStringView source)
                     continue;
                 }
                 if (isTranslation) {
-                    lines[i].translation = trimmed;
+                    if (trimmed.simplified().compare(lines[i].text.trimmed().simplified(), Qt::CaseInsensitive) != 0) {
+                        lines[i].translation = trimmed;
+                    }
                 } else {
                     lines[i].romanization = trimmed;
                 }
