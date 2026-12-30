@@ -531,6 +531,62 @@ private Q_SLOTS:
         QVERIFY(!looksLikeCredit({0, 0, QStringLiteral("若能再相见"), std::nullopt, std::nullopt}));
         QVERIFY(!looksLikeCredit({0, 0, QStringLiteral("蝴蝶轻吻花瓣而颤动"), std::nullopt, std::nullopt}));
     }
+
+    void backgroundVocalsKeepMainPrimaryAndSupportDuetCompanion()
+    {
+        LyricLine soloBg;
+        soloBg.startMs = 1000;
+        soloBg.endMs = 3000;
+        soloBg.text = QStringLiteral("(intro bg)");
+        soloBg.background = true;
+
+        LyricLine duetA;
+        duetA.startMs = 2000;
+        duetA.endMs = 6000;
+        duetA.text = QStringLiteral("Voice A");
+
+        LyricLine duetB;
+        duetB.startMs = 2500;
+        duetB.endMs = 5000;
+        duetB.text = QStringLiteral("Voice B");
+
+        LyricLine sameStartBg;
+        sameStartBg.startMs = 2500;
+        sameStartBg.endMs = 5500;
+        sameStartBg.text = QStringLiteral("(chorus bg)");
+        sameStartBg.background = true;
+
+        const LyricLines lines{soloBg, duetA, duetB, sameStartBg};
+
+        // Solo background occupies primary slot before main starts and is not duplicated.
+        QCOMPARE(currentLineIndex(lines, 1500), 0);
+        QCOMPARE(companionLineIndex(lines, 1500), -1);
+        QCOMPARE(backgroundLineIndex(lines, 1500), -1);
+        QCOMPARE(nextLineIndex(lines, 1500), 1);
+
+        // Once Voice A starts, main wins primary and background moves to its own slot.
+        QCOMPARE(currentLineIndex(lines, 2100), 1);
+        QCOMPARE(companionLineIndex(lines, 2100), -1);
+        QCOMPARE(backgroundLineIndex(lines, 2100), 0);
+        QCOMPARE(nextLineIndex(lines, 2100), 2);
+
+        // At 2500, Voice B (main) beats same-start background; Voice A stays companion.
+        QCOMPARE(currentLineIndex(lines, 2600), 2);
+        QCOMPARE(companionLineIndex(lines, 2600), 1);
+        QCOMPARE(backgroundLineIndex(lines, 2600), 3);
+
+        // After Voice B ends at 5000, Voice A still sings until 6000 as companion and
+        // background stays in its strip rather than hijacking primary.
+        QCOMPARE(currentLineIndex(lines, 5200), -1);
+        QCOMPARE(companionLineIndex(lines, 5200), 1);
+        QCOMPARE(backgroundLineIndex(lines, 5200), 3);
+        QCOMPARE(nextBoundaryMs(lines, 5200).value_or(-1), 5500);
+
+        // After background ends at 5500, Voice A still finishes until 6000.
+        QCOMPARE(backgroundLineIndex(lines, 5600), -1);
+        QCOMPARE(companionLineIndex(lines, 5600), 1);
+        QCOMPARE(nextBoundaryMs(lines, 5600).value_or(-1), 6000);
+    }
 };
 
 QTEST_GUILESS_MAIN(TimelineTest)

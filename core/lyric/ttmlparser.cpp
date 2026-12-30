@@ -29,26 +29,31 @@ bool isTranslationRole(const QString &role)
     return role == QStringLiteral("x-translation") || role == QStringLiteral("translation");
 }
 
+bool isBackgroundRole(const QString &role)
+{
+    return role == QStringLiteral("x-bg");
+}
+
 bool isIgnoredRole(const QString &role)
 {
-    return role == QStringLiteral("x-bg") || role == QStringLiteral("x-roman")
+    return role == QStringLiteral("x-roman")
         || role == QStringLiteral("x-romanization") || role == QStringLiteral("x-pronunciation");
 }
 
-QString collectElementText(QXmlStreamReader &reader)
+QString collectElementText(QXmlStreamReader &reader, bool skipBackground = true)
 {
     QString text;
     while (!reader.atEnd()) {
         reader.readNext();
         if (reader.isStartElement()) {
             const QString role = roleOf(reader.attributes());
-            if (isIgnoredRole(role)) {
-                collectElementText(reader);
+            if (isIgnoredRole(role) || (skipBackground && isBackgroundRole(role))) {
+                collectElementText(reader, skipBackground);
             } else if (reader.name() == QStringLiteral("br")) {
                 text += QLatin1Char('\n');
-                collectElementText(reader);
+                collectElementText(reader, skipBackground);
             } else {
-                text += collectElementText(reader);
+                text += collectElementText(reader, skipBackground);
             }
         } else if (reader.isEndElement()) {
             return text;
@@ -74,6 +79,7 @@ struct Translation {
 
 struct Paragraph {
     QString key;
+    qsizetype bgIndex = -1;
     LyricLine line;
     QList<Translation> translations;
 };
@@ -153,7 +159,7 @@ QString consumeMainSpan(QXmlStreamReader &reader, QList<Translation> &translatio
         if (isTranslationRole(role)) {
             translations.append({.language = attribute(attributes, QStringLiteral("lang")),
                                  .text = collectElementText(reader)});
-        } else if (isIgnoredRole(role)) {
+        } else if (isIgnoredRole(role) || isBackgroundRole(role)) {
             collectElementText(reader);
         } else if (reader.name() == QStringLiteral("br")) {
             text += QLatin1Char('\n');
@@ -172,7 +178,8 @@ QString paragraphKey(const QXmlStreamAttributes &attributes)
 }
 
 void parseOfficialTranslation(QXmlStreamReader &reader,
-                              QHash<QString, QList<Translation>> &translations)
+                              QHash<QString, QList<Translation>> &translations,
+                              QHash<QString, QList<QList<Translation>>> &bgTranslations)
 {
     const QString language = attribute(reader.attributes(), QStringLiteral("lang"));
     while (!reader.atEnd()) {
@@ -184,20 +191,151 @@ void parseOfficialTranslation(QXmlStreamReader &reader,
             continue;
         }
         const QString key = attribute(reader.attributes(), QStringLiteral("for"));
-        const QString text = collectElementText(reader).trimmed();
-        if (!key.isEmpty() && !text.isEmpty()) {
-            translations[key].append({language, text});
+        QString mainText;
+        QStringList bgTexts;
+        while (!reader.atEnd()) {
+            reader.readNext();
+            if (reader.isEndElement()) {
+                break;
+            }
+            if (reader.isStartElement()) {
+                const QString role = roleOf(reader.attributes());
+                if (isIgnoredRole(role)) {
+                    collectElementText(reader);
+                } else if (isBackgroundRole(role)) {
+                    bgTexts.append(collectElementText(reader, false).trimmed());
+                } else if (reader.name() == QStringLiteral("br")) {
+                    mainText += QLatin1Char('\n');
+                    collectElementText(reader);
+                } else {
+                    mainText += collectElementText(reader);
+                }
+            } else if (reader.isCharacters()) {
+                const QString characters = reader.text().toString();
+                if (!reader.isWhitespace()
+                    || (!characters.contains(QLatin1Char('\n'))
+                        && !characters.contains(QLatin1Char('\r')))) {
+                    mainText += characters;
+                }
+            }
+        }
+        const QString trimmedMain = mainText.trimmed();
+        if (!key.isEmpty() && !trimmedMain.isEmpty()) {
+            translations[key].append({language, trimmedMain});
+        }
+        if (!key.isEmpty() && !bgTexts.isEmpty()) {
+            auto &list = bgTranslations[key];
+            if (list.size() < bgTexts.size()) {
+                list.resize(bgTexts.size());
+            }
+            for (qsizetype i = 0; i < bgTexts.size(); ++i) {
+                if (!bgTexts[i].isEmpty()) {
+                    list[i].append({language, bgTexts[i]});
+                }
+            }
         }
     }
 }
 
-std::optional<Paragraph> parseMainParagraph(QXmlStreamReader &reader, bool *timelineError)
+std::optional<Paragraph> parseBackgroundSpan(QXmlStreamReader &reader,
+                                             const QString &key,
+                                             qsizetype bgIndex,
+                                             std::optional<qint64> fallbackBegin,
+                                             std::optional<qint64> fallbackEnd)
+{
+    const auto attributes = reader.attributes();
+    const auto begin = TtmlParser::parseTime(attribute(attributes, QStringLiteral("begin")));
+    const auto end = TtmlParser::parseTime(attribute(attributes, QStringLiteral("end")));
+    Paragraph paragraph;
+    paragraph.key = key;
+    paragraph.bgIndex = bgIndex;
+    paragraph.line.background = true;
+    QString text;
+    QString pendingInlineWhitespace;
+    QList<LyricWord> words;
+    while (!reader.atEnd()) {
+        reader.readNext();
+        if (reader.isEndElement()) {
+            break;
+        }
+        if (reader.isCharacters()) {
+            const QString characters = reader.text().toString();
+            if (!reader.isWhitespace()) {
+                text += characters;
+            } else if (!characters.contains(QLatin1Char('\n'))
+                       && !characters.contains(QLatin1Char('\r'))) {
+                pendingInlineWhitespace += characters;
+            }
+            continue;
+        }
+        if (!reader.isStartElement()) {
+            continue;
+        }
+        const auto childAttributes = reader.attributes();
+        const QString role = roleOf(childAttributes);
+        if (isTranslationRole(role)) {
+            paragraph.translations.append({.language = attribute(childAttributes, QStringLiteral("lang")),
+                                           .text = collectElementText(reader, false)});
+            continue;
+        }
+        if (isIgnoredRole(role) || isBackgroundRole(role)) {
+            collectElementText(reader, false);
+            continue;
+        }
+        if (reader.name() == QStringLiteral("br")) {
+            text += pendingInlineWhitespace;
+            pendingInlineWhitespace.clear();
+            text += QLatin1Char('\n');
+            collectElementText(reader, false);
+            continue;
+        }
+        const auto wordBegin = TtmlParser::parseTime(attribute(childAttributes, QStringLiteral("begin")));
+        const auto wordEnd = TtmlParser::parseTime(attribute(childAttributes, QStringLiteral("end")));
+        QString wordText = consumeMainSpan(reader, paragraph.translations);
+        if (!pendingInlineWhitespace.isEmpty()) {
+            wordText.prepend(pendingInlineWhitespace);
+            pendingInlineWhitespace.clear();
+        }
+        text += wordText;
+        if (wordBegin && wordEnd && *wordEnd > *wordBegin && !wordText.isEmpty()) {
+            words.append({.startMs = *wordBegin, .endMs = *wordEnd, .text = wordText, .romanization = std::nullopt});
+        }
+    }
+    text = text.trimmed();
+    if (text.isEmpty()) {
+        return std::nullopt;
+    }
+    if (!words.isEmpty()) {
+        qint64 startMs = words.first().startMs;
+        qint64 endMs = words.first().endMs;
+        for (const auto &word : words) {
+            startMs = std::min(startMs, word.startMs);
+            endMs = std::max(endMs, word.endMs);
+        }
+        paragraph.line.startMs = startMs;
+        paragraph.line.endMs = endMs;
+        paragraph.line.words = std::move(words);
+    } else {
+        const auto resolvedBegin = begin ? begin : fallbackBegin;
+        const auto resolvedEnd = end ? end : fallbackEnd;
+        if (!resolvedBegin || !resolvedEnd || *resolvedBegin < 0 || *resolvedEnd <= *resolvedBegin) {
+            return std::nullopt;
+        }
+        paragraph.line.startMs = *resolvedBegin;
+        paragraph.line.endMs = *resolvedEnd;
+    }
+    paragraph.line.text = text;
+    return paragraph;
+}
+
+QList<Paragraph> parseMainParagraph(QXmlStreamReader &reader, bool *timelineError)
 {
     const auto attributes = reader.attributes();
     const auto begin = TtmlParser::parseTime(attribute(attributes, QStringLiteral("begin")));
     const auto end = TtmlParser::parseTime(attribute(attributes, QStringLiteral("end")));
     Paragraph paragraph;
     paragraph.key = paragraphKey(attributes);
+    QList<Paragraph> backgrounds;
     QString text;
     QString pendingInlineWhitespace;
     QList<LyricWord> words;
@@ -228,6 +366,12 @@ std::optional<Paragraph> parseMainParagraph(QXmlStreamReader &reader, bool *time
                                            .text = collectElementText(reader)});
             continue;
         }
+        if (isBackgroundRole(role)) {
+            if (auto bg = parseBackgroundSpan(reader, paragraph.key, backgrounds.size(), begin, end)) {
+                backgrounds.append(std::move(*bg));
+            }
+            continue;
+        }
         if (isIgnoredRole(role)) {
             collectElementText(reader);
             continue;
@@ -251,21 +395,34 @@ std::optional<Paragraph> parseMainParagraph(QXmlStreamReader &reader, bool *time
             words.append({.startMs = *wordBegin, .endMs = *wordEnd, .text = wordText, .romanization = std::nullopt});
         }
     }
+    QList<Paragraph> results;
     text = text.trimmed();
-    if (text.isEmpty()) {
-        return std::nullopt;
+    if (!text.isEmpty()) {
+        if (!words.isEmpty()) {
+            qint64 startMs = words.first().startMs;
+            qint64 endMs = words.first().endMs;
+            for (const auto &word : words) {
+                startMs = std::min(startMs, word.startMs);
+                endMs = std::max(endMs, word.endMs);
+            }
+            paragraph.line.startMs = startMs;
+            paragraph.line.endMs = endMs;
+            paragraph.line.words = std::move(words);
+        } else {
+            if (!begin || !end || *begin < 0 || *end <= *begin) {
+                *timelineError = true;
+                return {};
+            }
+            paragraph.line.startMs = *begin;
+            paragraph.line.endMs = *end;
+        }
+        paragraph.line.text = text;
+        results.append(std::move(paragraph));
     }
-    if (!begin || !end || *begin < 0 || *end <= *begin) {
-        *timelineError = true;
-        return std::nullopt;
+    for (auto &bg : backgrounds) {
+        results.append(std::move(bg));
     }
-    paragraph.line.startMs = *begin;
-    paragraph.line.endMs = *end;
-    paragraph.line.text = text;
-    if (!words.isEmpty()) {
-        paragraph.line.words = words;
-    }
-    return paragraph;
+    return results;
 }
 
 void appendMetadata(QJsonObject &metadata, const QString &key, const QString &value)
@@ -323,6 +480,7 @@ std::optional<LyricDocument> TtmlParser::parse(const QByteArray &payload, QStrin
     QXmlStreamReader reader(payload);
     QList<Paragraph> paragraphs;
     QHash<QString, QList<Translation>> associatedTranslations;
+    QHash<QString, QList<QList<Translation>>> associatedBgTranslations;
     QJsonObject metadata;
     bool inBody = false;
     bool sawRoot = false;
@@ -340,7 +498,7 @@ std::optional<LyricDocument> TtmlParser::parse(const QByteArray &payload, QStrin
                 continue;
             }
             if (!inBody && reader.name() == QStringLiteral("translation")) {
-                parseOfficialTranslation(reader, associatedTranslations);
+                parseOfficialTranslation(reader, associatedTranslations, associatedBgTranslations);
                 continue;
             }
             if (reader.name() != QStringLiteral("p")) continue;
@@ -359,8 +517,9 @@ std::optional<LyricDocument> TtmlParser::parse(const QByteArray &payload, QStrin
                 collectElementText(reader);
                 continue;
             }
-            if (auto paragraph = parseMainParagraph(reader, &timelineError)) {
-                paragraphs.append(std::move(*paragraph));
+            auto parsed = parseMainParagraph(reader, &timelineError);
+            for (auto &paragraph : parsed) {
+                paragraphs.append(std::move(paragraph));
             }
         } else if (reader.isEndElement() && reader.name() == QStringLiteral("body")) {
             inBody = false;
@@ -387,13 +546,21 @@ std::optional<LyricDocument> TtmlParser::parse(const QByteArray &payload, QStrin
     LyricDocument document;
     document.metadata = metadata;
     for (auto &paragraph : paragraphs) {
-        paragraph.translations.append(associatedTranslations.value(paragraph.key));
+        if (paragraph.bgIndex >= 0) {
+            const auto bgLists = associatedBgTranslations.value(paragraph.key);
+            if (paragraph.bgIndex < bgLists.size()) {
+                paragraph.translations.append(bgLists.at(paragraph.bgIndex));
+            }
+        } else {
+            paragraph.translations.append(associatedTranslations.value(paragraph.key));
+        }
         paragraph.line.translation = chooseTranslation(paragraph.translations);
         document.hasWords |= paragraph.line.words.has_value() && !paragraph.line.words->isEmpty();
         document.lines.append(std::move(paragraph.line));
     }
     std::stable_sort(document.lines.begin(), document.lines.end(), [](const auto &left, const auto &right) {
         if (left.startMs != right.startMs) return left.startMs < right.startMs;
+        if (left.background != right.background) return !left.background && right.background;
         return left.endMs < right.endMs;
     });
     return document;

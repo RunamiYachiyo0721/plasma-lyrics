@@ -13,19 +13,24 @@ void finalizeEndTimes(LyricLines &lines, qint64 maximumDisplayMs = 10000);
 /// nor after its own start. The line ahead is the last one starting strictly
 /// earlier, so every line of a group shares one entry.
 qint64 lineEntryMs(const LyricLines &lines, qsizetype index, int leadMs);
-/// The line in the current place at the offset-adjusted position: the last one
-/// entered by then (lineEntryMs()), the last of a group, or -1 once it has
-/// ended.
+/// The line in the current place at the offset-adjusted position: the last
+/// non-background line entered by then (lineEntryMs()), or an active
+/// background line only when no main line is singing, or -1 once ended.
 int currentLineIndex(const LyricLines &lines, qint64 positionMs, int offsetMs = 0, int leadMs = 0);
-/// The line coming up (DESIGN.md decision 80): the first to enter after the
-/// offset-adjusted position, the last of them when several share that start --
-/// the one currentLineIndex() lands on once it enters -- or -1 when every line
-/// has entered. Line ends play no part beyond their say in the entry, so it
-/// still answers in the intro and inside a long interlude, where
-/// currentLineIndex() is -1.
+/// The line coming up (DESIGN.md decision 80): the first non-background line
+/// to enter after the offset-adjusted position (falling back to all lines only
+/// when the document consists solely of background lines), or -1 when every
+/// line has entered.
 int nextLineIndex(const LyricLines &lines, qint64 positionMs, int offsetMs = 0, int leadMs = 0);
-/// The next position at which currentLineIndex() or nextLineIndex() can return
-/// something else, or nullopt once the timeline has nothing left to switch to.
+/// An earlier main (non-background) line still singing concurrently with (or
+/// outliving) the latest entered main line during an overlapping duet, or -1.
+int companionLineIndex(const LyricLines &lines, qint64 positionMs, int offsetMs = 0, int leadMs = 0);
+/// The latest active background vocal line (`background == true`) that is not
+/// already occupying the primary slot via currentLineIndex(), or -1.
+int backgroundLineIndex(const LyricLines &lines, qint64 positionMs, int offsetMs = 0, int leadMs = 0);
+/// The next position at which currentLineIndex(), nextLineIndex(),
+/// companionLineIndex(), or backgroundLineIndex() can return something else,
+/// or nullopt once the timeline has nothing left to switch to.
 /// A superset of the real change points: waking on a boundary that leaves both
 /// indices alone costs one no-op recomputation, missing one would freeze the
 /// display.

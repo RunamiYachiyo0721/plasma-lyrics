@@ -374,6 +374,7 @@ std::optional<LyricDocument> MprisProvider::parseStructuredLyrics(QStringView js
         line.endMs = std::max<qint64>(0, obj.value(QStringLiteral("endMs")).toInteger(0));
         line.text = text;
         line.credit = obj.value(QStringLiteral("credit")).toBool(false);
+        line.background = obj.value(QStringLiteral("background")).toBool(false);
 
         const QString translation = obj.value(QStringLiteral("translation")).toString().trimmed();
         if (!translation.isEmpty()
@@ -435,7 +436,10 @@ std::optional<LyricDocument> MprisProvider::parseStructuredLyrics(QStringView js
     }
 
     std::stable_sort(lines.begin(), lines.end(), [](const LyricLine &a, const LyricLine &b) {
-        return a.startMs < b.startMs;
+        if (a.startMs != b.startMs) {
+            return a.startMs < b.startMs;
+        }
+        return !a.background && b.background;
     });
     finalizeEndTimes(lines);
 

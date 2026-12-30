@@ -31,6 +31,10 @@ struct LyricLine {
     /// Set for lines the provider itself marked as production credits, which is
     /// stronger evidence than any shape heuristic. See DESIGN.md 6.1.
     bool credit = false;
+    /// Set for background / harmony vocals (e.g. TTML ttm:role="x-bg" or
+    /// yunting:lyrics "background": true) so the timeline keeps main vocals
+    /// primary and the desktop view can show them in a secondary strip.
+    bool background = false;
 
     bool operator==(const LyricLine &) const = default;
 };

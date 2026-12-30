@@ -58,6 +58,9 @@ QJsonObject lineToJson(const LyricLine &line)
     if (line.credit) {
         object.insert(QStringLiteral("credit"), true);
     }
+    if (line.background) {
+        object.insert(QStringLiteral("background"), true);
+    }
     return object;
 }
 
@@ -89,6 +92,7 @@ std::optional<LyricLine> lineFromJson(const QJsonObject &object)
         line.words = words;
     }
     line.credit = object.value(QStringLiteral("credit")).toBool();
+    line.background = object.value(QStringLiteral("background")).toBool();
     return line;
 }
 

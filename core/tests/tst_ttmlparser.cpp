@@ -77,10 +77,19 @@ private Q_SLOTS:
         const auto document = TtmlParser::parse(fixture.readAll(), &error);
 
         QVERIFY2(document.has_value(), qPrintable(error));
-        QCOMPARE(document->lines.size(), 1);
-        QCOMPARE(document->lines.first().text, QStringLiteral("主旋律"));
-        QCOMPARE(document->lines.first().translation,
+        QCOMPARE(document->lines.size(), 2);
+        QVERIFY(!document->lines[0].background);
+        QCOMPARE(document->lines[0].text, QStringLiteral("主旋律"));
+        QCOMPARE(document->lines[0].startMs, 1000);
+        QCOMPARE(document->lines[0].endMs, 2000);
+        QCOMPARE(document->lines[0].translation,
                  std::optional<QString>(QStringLiteral("Main translation")));
+        QVERIFY(document->lines[1].background);
+        QCOMPARE(document->lines[1].text, QStringLiteral("背景人声"));
+        QCOMPARE(document->lines[1].startMs, 1500);
+        QCOMPARE(document->lines[1].endMs, 2500);
+        QCOMPARE(document->lines[1].translation,
+                 std::optional<QString>(QStringLiteral("Background translation")));
     }
 
     void parsesNamespacedWordsTranslationsAndMetadata()
@@ -102,12 +111,17 @@ private Q_SLOTS:
                  QStringLiteral("author"));
     }
 
-    void excludesBackgroundAndRomanization()
+    void separatesBackgroundAndExcludesRomanization()
     {
         const auto document = TtmlParser::parse(rolesInput);
         QVERIFY(document.has_value());
-        QCOMPARE(document->lines.first().text, QStringLiteral("Main"));
-        QCOMPARE(document->lines.first().words->size(), 1);
+        QCOMPARE(document->lines.size(), 2);
+        QVERIFY(!document->lines[0].background);
+        QCOMPARE(document->lines[0].text, QStringLiteral("Main"));
+        QCOMPARE(document->lines[0].words->size(), 1);
+        QVERIFY(document->lines[1].background);
+        QCOMPARE(document->lines[1].text, QStringLiteral("(background)"));
+        QCOMPARE(document->lines[1].words->size(), 1);
     }
 
     void rejectsMalformedEmptyAndInvalidTimeline_data()

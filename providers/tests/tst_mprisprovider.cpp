@@ -12,13 +12,15 @@ private Q_SLOTS:
     void parsesYuntingStructuredWordByWordJson()
     {
         const QString payload = QStringLiteral(
-            R"({"version":1,"songId":2151515528,"hasWords":true,"lines":[)"
-            R"({"startMs":1000,"endMs":3000,"text":"Hello world","translation":"你好世界",)"
-            R"("romanization":"he lo wo rld","words":[)"
-            R"({"startMs":1000,"endMs":1800,"text":"Hello "},)"
-            R"({"startMs":1800,"endMs":3000,"text":"world"}]},)"
-            R"({"startMs":3500,"endMs":5000,"text":"我歌你可曾聆听","translation":"我歌你可曾聆听",)"
-            R"("words":[{"startMs":3500,"endMs":5000,"text":"我歌你可曾聆听"}]}]})");
+            R"json({"version":1,"songId":2151515528,"hasWords":true,"lines":[)json"
+            R"json({"startMs":1000,"endMs":3000,"text":"Hello world","translation":"你好世界",)json"
+            R"json("romanization":"he lo wo rld","words":[)json"
+            R"json({"startMs":1000,"endMs":1800,"text":"Hello "},)json"
+            R"json({"startMs":1800,"endMs":3000,"text":"world"}]},)json"
+            R"json({"startMs":1000,"endMs":2800,"text":"(ooh)","background":true,)json"
+            R"json("words":[{"startMs":1000,"endMs":2800,"text":"(ooh)"}]},)json"
+            R"json({"startMs":3500,"endMs":5000,"text":"我歌你可曾聆听","translation":"我歌你可曾聆听",)json"
+            R"json("words":[{"startMs":3500,"endMs":5000,"text":"我歌你可曾聆听"}]}]})json");
 
         MprisProvider provider;
         QVERIFY(provider.isLiveSource());
@@ -42,17 +44,20 @@ private Q_SLOTS:
         QVERIFY(fetchResult.document.has_value());
         const LyricDocument &doc = *fetchResult.document;
         QVERIFY(doc.hasWords);
-        QCOMPARE(doc.lines.size(), 2);
-        QCOMPARE(doc.lines.first().startMs, 1000);
-        QCOMPARE(doc.lines.first().endMs, 3000);
-        QCOMPARE(doc.lines.first().text, QStringLiteral("Hello world"));
-        QCOMPARE(doc.lines.first().translation, std::optional<QString>(QStringLiteral("你好世界")));
-        QCOMPARE(doc.lines.first().romanization, std::optional<QString>(QStringLiteral("he lo wo rld")));
-        QVERIFY(doc.lines.first().words.has_value());
-        QCOMPARE(doc.lines.first().words->size(), 2);
-        QCOMPARE(doc.lines.first().words->at(0).text, QStringLiteral("Hello "));
-        QCOMPARE(doc.lines.first().words->at(1).endMs, 3000);
-        QVERIFY(!doc.lines[1].translation.has_value());
+        QCOMPARE(doc.lines.size(), 3);
+        QVERIFY(!doc.lines[0].background);
+        QCOMPARE(doc.lines[0].startMs, 1000);
+        QCOMPARE(doc.lines[0].endMs, 3000);
+        QCOMPARE(doc.lines[0].text, QStringLiteral("Hello world"));
+        QCOMPARE(doc.lines[0].translation, std::optional<QString>(QStringLiteral("你好世界")));
+        QCOMPARE(doc.lines[0].romanization, std::optional<QString>(QStringLiteral("he lo wo rld")));
+        QVERIFY(doc.lines[0].words.has_value());
+        QCOMPARE(doc.lines[0].words->size(), 2);
+        QCOMPARE(doc.lines[0].words->at(0).text, QStringLiteral("Hello "));
+        QCOMPARE(doc.lines[0].words->at(1).endMs, 3000);
+        QVERIFY(doc.lines[1].background);
+        QCOMPARE(doc.lines[1].text, QStringLiteral("(ooh)"));
+        QVERIFY(!doc.lines[2].translation.has_value());
     }
 
     void fallsBackToEnhancedAndPlainAsText()
