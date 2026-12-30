@@ -73,10 +73,10 @@
 
 `mpris → local → netease → amll → qq → kugou → qishui → kuwo → petitlyrics → deezer`
 
-- **`mpris`（播放器直出）**：属于实时源（`isLiveSource() == true`），不写入 SQLite 缓存，也不受网络代理限制。优先解析播放器在 MPRIS `Metadata` 中附带的 `yunting:lyrics` 结构化 JSON（v1 格式，含逐字时间轴、译文、罗马音与 `songId`），缺失时回退解析 `xesam:asText`（支持增强 LRC `<mm:ss.xx>` 与普通/双语 LRC）。
+- **`mpris`（播放器直出）**：属于实时源（`isLiveSource() == true`），不写入 SQLite 缓存，也不受网络代理限制。优先解析播放器在 MPRIS `Metadata` 中附带的 `yunting:lyrics` 结构化 JSON（v1 格式，含逐字时间轴、译文、罗马音、和声标记 `background` 与 `songId`），缺失时回退解析 `xesam:asText`（支持增强 LRC `<mm:ss.xx>` 与普通/双语 LRC）。
 - **`local`（本地文件）**：优先查找本地音频同级 `.lrc`，再递归扫描配置的歌词目录（按文件名与 `[ti:]`/`[ar:]`/`[al:]`/`[length:]` 匹配），支持同时间戳双语 LRC。
 - **`netease`（网易云）**：搜索走明文 GET；歌词拉取走匿名 Windows 桌面 EAPI `/eapi/song/lyric/v1`，无需登录即可获取逐字 `yrc`、`ytlrc`、`yromalrc` 及常规 `lrc` / `tlyric` / `romalrc`。
-- **`amll`（AMLL TTML DB）**：本地缓存元数据索引并按间隔刷新，命中后按需拉取 TTML 逐字歌词与翻译。
+- **`amll`（AMLL TTML DB）**：本地缓存元数据索引并按间隔刷新，命中后按需拉取 TTML 逐字歌词、翻译与 `x-bg` 和声行。
 - **`qq` / `kugou` / `qishui` / `kuwo` / `petitlyrics` / `deezer`**：均支持匿名搜索与解析，其中 QQ（QRC）、酷狗（KRC）、汽水、酷我（LRCX）与 PetitLyrics 提供逐字时间轴。
 
 ### 逐字优先与回退规则
@@ -132,6 +132,10 @@
   - 粒子由 C++ 场景图节点 `WordParticleLayer` 单节点绘制（桌面为星芒、面板为光点），仅在启用且有可见粒子时保留渲染节点。
   - 整行描边使用 8 方向偏移副本；逐字模式改用 `Text.Outline` 控制换行重建开销。
   - 桌面行高渲染下限 125%，面板下限 100%；超长行支持 `fit` / `wrap` / `marquee`（逐字模式在 `wrap` 或缩到下限仍放不下时回退整行）。
+- **对唱并行与和声显示**：
+  - 时间轴计算保证主唱优先：`background` 和声行不会顶替正在演唱的主唱，仅在无主唱空档落入主位；待唱行预览默认跟随主唱序列。
+  - 桌面模式在两句主唱存在真实时间重叠（>50 ms）时，将仍在唱的前序主唱连同其副歌词保留在当前句上方作为并行对唱行继续逐字推进；存在活跃和声行时在当前句下方以约 0.72× 字号与柔和不透明度展示独立逐字和声行；面板模式保持单行主唱优先不叠行。
+  - 当桌面小组件高度不足以完整显示双行对唱及全部副歌词时，按桌面外观「对唱空间不足时」（`desktopDuetCompactOrder`，默认先隐藏罗马音、再隐藏翻译，可切换为先隐藏翻译、再隐藏罗马音）对双行整体分级隐去副歌词，避免主唱正文被裁切。
 - **待唱行与防溢出布局**：
   - 桌面模式支持在当前行下方以 0.75× 缩放和模糊显示待唱行，并支持提前进场（`desktopLeadInMs`，默认 2000 ms，范围 0–5000 ms）。
   - 歌词区高度不足以同时容纳当前行块（含副歌词）与待唱行时，自动隐藏待唱行，避免待唱行掉出底板下沿；部件拉高后自动恢复显示。

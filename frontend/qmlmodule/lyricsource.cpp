@@ -207,6 +207,47 @@ QString LyricSource::currentRomanization() const
     return *m_lines[m_currentLine].romanization;
 }
 
+bool LyricSource::currentIsBackground() const
+{
+    return m_currentLine >= 0 && m_currentLine < m_lines.size() && m_lines[m_currentLine].background;
+}
+
+int LyricSource::companionLineIndex() const
+{
+    return m_companionLine;
+}
+
+QString LyricSource::companionText() const
+{
+    return m_companionLine >= 0 && m_companionLine < m_lines.size() ? m_lines[m_companionLine].text : QString();
+}
+
+QString LyricSource::companionTranslation() const
+{
+    if (m_companionLine < 0 || m_companionLine >= m_lines.size() || !m_lines[m_companionLine].translation) {
+        return {};
+    }
+    return *m_lines[m_companionLine].translation;
+}
+
+QString LyricSource::companionRomanization() const
+{
+    if (m_companionLine < 0 || m_companionLine >= m_lines.size() || !m_lines[m_companionLine].romanization) {
+        return {};
+    }
+    return *m_lines[m_companionLine].romanization;
+}
+
+int LyricSource::backgroundLineIndex() const
+{
+    return m_backgroundLine;
+}
+
+QString LyricSource::backgroundText() const
+{
+    return m_backgroundLine >= 0 && m_backgroundLine < m_lines.size() ? m_lines[m_backgroundLine].text : QString();
+}
+
 QString LyricSource::nextText() const
 {
     return m_nextText;
@@ -222,18 +263,28 @@ int LyricSource::nextLineIndex() const
     return m_nextLine;
 }
 
-QVariantList LyricSource::currentWords() const
+namespace {
+
+QVariantList wordsToVariantList(const QList<LyricWord> &list)
 {
-    if (m_currentLine < 0 || m_currentLine >= m_lines.size() || !m_lines[m_currentLine].words) {
-        return {};
-    }
     QVariantList words;
-    for (const auto &word : *m_lines[m_currentLine].words) {
+    words.reserve(list.size());
+    for (const auto &word : list) {
         words.append(QVariantMap{{QStringLiteral("startMs"), word.startMs},
                                  {QStringLiteral("endMs"), word.endMs},
                                  {QStringLiteral("text"), word.text}});
     }
     return words;
+}
+
+} // namespace
+
+QVariantList LyricSource::currentWords() const
+{
+    if (m_currentLine < 0 || m_currentLine >= m_lines.size() || !m_lines[m_currentLine].words) {
+        return {};
+    }
+    return wordsToVariantList(*m_lines[m_currentLine].words);
 }
 
 QVariantList LyricSource::currentSyntheticWords() const
@@ -244,15 +295,39 @@ QVariantList LyricSource::currentSyntheticWords() const
     if (m_documentHasWords || m_currentLine < 0 || m_currentLine >= m_lines.size()) {
         return {};
     }
-    const auto synthesized = synthesizeWords(m_lines[m_currentLine]);
-    QVariantList words;
-    words.reserve(synthesized.size());
-    for (const auto &word : synthesized) {
-        words.append(QVariantMap{{QStringLiteral("startMs"), word.startMs},
-                                 {QStringLiteral("endMs"), word.endMs},
-                                 {QStringLiteral("text"), word.text}});
+    return wordsToVariantList(synthesizeWords(m_lines[m_currentLine]));
+}
+
+QVariantList LyricSource::companionWords() const
+{
+    if (m_companionLine < 0 || m_companionLine >= m_lines.size() || !m_lines[m_companionLine].words) {
+        return {};
     }
-    return words;
+    return wordsToVariantList(*m_lines[m_companionLine].words);
+}
+
+QVariantList LyricSource::companionSyntheticWords() const
+{
+    if (m_documentHasWords || m_companionLine < 0 || m_companionLine >= m_lines.size()) {
+        return {};
+    }
+    return wordsToVariantList(synthesizeWords(m_lines[m_companionLine]));
+}
+
+QVariantList LyricSource::backgroundWords() const
+{
+    if (m_backgroundLine < 0 || m_backgroundLine >= m_lines.size() || !m_lines[m_backgroundLine].words) {
+        return {};
+    }
+    return wordsToVariantList(*m_lines[m_backgroundLine].words);
+}
+
+QVariantList LyricSource::backgroundSyntheticWords() const
+{
+    if (m_documentHasWords || m_backgroundLine < 0 || m_backgroundLine >= m_lines.size()) {
+        return {};
+    }
+    return wordsToVariantList(synthesizeWords(m_lines[m_backgroundLine]));
 }
 
 qint64 LyricSource::lyricPositionMs() const
@@ -498,18 +573,30 @@ void LyricSource::updateCurrentLine(bool lineContentChanged)
     }
     const int line = PlasmaLyrics::currentLineIndex(m_lines, positionMs, m_offsetMs, m_leadInMs);
     const bool currentChanged = line != m_currentLine || lineContentChanged;
+    const int companion = PlasmaLyrics::companionLineIndex(m_lines, positionMs, m_offsetMs, m_leadInMs);
+    const bool companionChanged = companion != m_companionLine || (lineContentChanged && (companion >= 0 || m_companionLine >= 0));
+    const int background = PlasmaLyrics::backgroundLineIndex(m_lines, positionMs, m_offsetMs, m_leadInMs);
+    const bool backgroundChanged = background != m_backgroundLine || (lineContentChanged && (background >= 0 || m_backgroundLine >= 0));
     // Computed on the same position, and on every path that recomputes the
-    // current line, so the two indices always describe one document. Only
-    // the next line's text is shown, so a new document notifies here only
-    // when it puts other text at that index.
+    // current line, so the indices always describe one document. Only the next
+    // line's text is shown, so a new document notifies here only when it puts
+    // other text at that index.
     const int next = PlasmaLyrics::nextLineIndex(m_lines, positionMs, m_offsetMs, m_leadInMs);
     const QString nextLineText = next >= 0 ? m_lines[next].text : QString();
     const bool nextChanged = next != m_nextLine || nextLineText != m_nextText;
     m_currentLine = line;
+    m_companionLine = companion;
+    m_backgroundLine = background;
     m_nextLine = next;
     m_nextText = nextLineText;
     if (currentChanged) {
         Q_EMIT currentLineChanged();
+    }
+    if (companionChanged) {
+        Q_EMIT companionLineChanged();
+    }
+    if (backgroundChanged) {
+        Q_EMIT backgroundLineChanged();
     }
     if (nextChanged) {
         Q_EMIT nextLineChanged();

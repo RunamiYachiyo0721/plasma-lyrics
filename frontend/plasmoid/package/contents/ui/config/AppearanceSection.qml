@@ -54,6 +54,7 @@ Kirigami.FormLayout {
     property int secondaryLyricFontWeightDefault
     property bool secondaryLyricFontItalicDefault
     readonly property bool secondaryLyricShown: root.secondaryLyricSource !== "none"
+    property string duetCompactOrder: "romanization-first"
 
     // The panel has no lift keys, so the row below stands there disabled.
     property bool liftSupported: true
@@ -117,6 +118,7 @@ Kirigami.FormLayout {
     signal secondaryLyricFontSizeEdited(int value)
     signal secondaryLyricFontWeightEdited(int value)
     signal secondaryLyricFontItalicEdited(bool value)
+    signal duetCompactOrderEdited(string value)
 
     signal wordByWordEdited(bool value)
     signal syntheticWordByWordEdited(bool value)
@@ -384,6 +386,26 @@ Kirigami.FormLayout {
         }
         onActivated: index => root.secondaryLyricSourceEdited(
             ["translation", "romanization", "both", "none"][index])
+    }
+    QQC2.ComboBox {
+        objectName: "duetCompactOrderComboBox"
+        Kirigami.FormData.label: i18n("When duet space is tight:")
+        visible: root.nextLineSupported && root.secondaryLyricSource === "both"
+        model: [i18n("Hide romanization first, then translation"),
+                i18n("Hide translation first, then romanization")]
+        currentIndex: root.duetCompactOrder === "translation-first" ? 1 : 0
+        onActivated: index => root.duetCompactOrderEdited(
+            index === 1 ? "translation-first" : "romanization-first")
+    }
+    QQC2.Label {
+        objectName: "formDescription"
+        Layout.fillWidth: true
+        Layout.maximumWidth: Kirigami.Units.gridUnit * 26
+        wrapMode: Text.WordWrap
+        visible: root.nextLineSupported && root.secondaryLyricSource === "both"
+        color: Kirigami.Theme.disabledTextColor
+        font: Kirigami.Theme.smallFont
+        text: i18n("When the widget is too short for both duet lines and all secondary lyrics, hide one annotation across both lines first, then hide the other if still tight.")
     }
     QQC2.CheckBox {
         objectName: "secondaryLyricColorCheckBox"

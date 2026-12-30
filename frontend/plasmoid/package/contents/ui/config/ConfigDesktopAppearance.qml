@@ -163,6 +163,7 @@ Kirigami.ScrollablePage {
 
     // DESIGN.md decisions 40 and 81.
     property int cfg_desktopLeadInMs
+    property string cfg_desktopDuetCompactOrder
     property bool cfg_desktopAutoHide
     property int cfg_desktopHideDelaySec
     property int cfg_desktopHideAnimationMs
@@ -226,6 +227,7 @@ Kirigami.ScrollablePage {
                 secondaryLyricFontSizeDefault: page.themed("SecondaryLyricFontSizeDefault")
                 secondaryLyricFontWeightDefault: page.themed("SecondaryLyricFontWeightDefault")
                 secondaryLyricFontItalicDefault: page.themed("SecondaryLyricFontItalicDefault")
+                duetCompactOrder: page.cfg_desktopDuetCompactOrder
                 // Kept as a literal, matching main.qml's fullRepresentation
                 // lineHeightMinPercent: 125 override rather than sharing one
                 // constant -- DESIGN.md decision 69 has the reasoning.
@@ -260,6 +262,7 @@ Kirigami.ScrollablePage {
                 onSecondaryLyricFontSizeEdited: value => page.editThemed("SecondaryLyricFontSize", value)
                 onSecondaryLyricFontWeightEdited: value => page.editThemed("SecondaryLyricFontWeight", value)
                 onSecondaryLyricFontItalicEdited: value => page.editThemed("SecondaryLyricFontItalic", value)
+                onDuetCompactOrderEdited: value => page.cfg_desktopDuetCompactOrder = value
                 onWordByWordEdited: value => page.editThemed("WordByWord", value)
                 onSyntheticWordByWordEdited: value => page.editThemed("WordByWordSynthetic", value)
                 onWordColorsEnabledEdited: value => page.editThemed("WordColorsEnabled", value)

@@ -46,6 +46,10 @@ Item {
     // the panel leaves showNextLine at false.
     property bool showNextLine: false
     property int nextLineBlurPercent: 25
+    // Desktop only: when widget height cannot fit both concurrent duet lines
+    // and all secondary lines, hide romanization or translation across both
+    // lines first ("romanization-first" or "translation-first"), then the other.
+    property string duetCompactOrder: "romanization-first"
 
     property bool wordByWord: true
     // DESIGN.md's synthetic word-by-word decision: takes effect only when the
@@ -162,27 +166,62 @@ Item {
         if (roma.trim().toLowerCase() === source.currentText.trim().toLowerCase()) return "";
         return roma;
     }
-    // In "both" mode, stack romanization above translation when both are
-    // present and distinct; when only one exists, show it in the primary
-    // secondary slot at full secondary size. In single modes, leave empty
-    // rather than falling back to the other annotation.
-    readonly property bool dualSecondaryLines: root.secondaryLyricSource === "both"
-        && source.lyricState === "ok"
+    readonly property bool wantRomanization: root.secondaryLyricSource === "romanization"
+        || root.secondaryLyricSource === "both"
+    readonly property bool wantTranslation: root.secondaryLyricSource !== "none"
+        && root.secondaryLyricSource !== "romanization"
+    readonly property bool duetActive: !root.panelMode && root.showingLyrics
+        && root.effectiveText.length > 0 && root.effectiveCompanionText.length > 0
+    readonly property bool hasCurrentRoma: root.wantRomanization && source.lyricState === "ok"
         && root.effectiveRomanization.length > 0
+    readonly property bool hasCurrentTr: root.wantTranslation && source.lyricState === "ok"
         && source.currentTranslation.length > 0
-        && root.effectiveRomanization.trim().toLowerCase()
-           !== source.currentTranslation.trim().toLowerCase()
-    readonly property string effectiveSecondaryLyric: {
-        if (root.secondaryLyricSource === "none" || source.lyricState !== "ok") return "";
-        if (root.secondaryLyricSource === "romanization") return root.effectiveRomanization;
-        if (root.secondaryLyricSource === "both") {
-            return root.effectiveRomanization.length > 0
-                ? root.effectiveRomanization : source.currentTranslation;
-        }
-        return source.currentTranslation;
+    readonly property bool hasCompanionRoma: root.wantRomanization
+        && root.effectiveCompanionRomanization.length > 0
+    readonly property bool hasCompanionTr: root.wantTranslation
+        && root.effectiveCompanionTranslation.length > 0
+    function duetAnnotationHeight(hasRoma, hasTr, allowRoma, allowTr) {
+        const showR = allowRoma && hasRoma;
+        const showT = allowTr && hasTr;
+        if (showR && showT) return lyric.dualSecondaryBoxHeight;
+        if (showR || showT) return lyric.secondaryLineBoxHeight;
+        return 0;
     }
-    readonly property string effectiveTertiaryLyric: root.dualSecondaryLines
+    function duetFits(allowRoma, allowTr) {
+        if (!root.duetActive || lyric.height <= 0 || lyric.lineBoxHeight <= 0) return true;
+        const curSec = root.duetAnnotationHeight(root.hasCurrentRoma, root.hasCurrentTr, allowRoma, allowTr);
+        const cmpSec = root.duetAnnotationHeight(root.hasCompanionRoma, root.hasCompanionTr, allowRoma, allowTr);
+        const bg = root.effectiveBackgroundText.length > 0 ? lyric.backgroundLineBoxHeight + lyric.gap : 0;
+        const total = lyric.lineBoxHeight + cmpSec + lyric.companionGap + lyric.lineBoxHeight + curSec + bg;
+        return total <= lyric.height + 0.5;
+    }
+    readonly property var duetAnnotationAllowance: {
+        if (!root.duetActive) return ({ roma: true, tr: true });
+        if (root.duetFits(true, true)) return ({ roma: true, tr: true });
+        if (root.duetCompactOrder === "translation-first") {
+            if (root.duetFits(true, false)) return ({ roma: true, tr: false });
+        } else {
+            if (root.duetFits(false, true)) return ({ roma: false, tr: true });
+        }
+        return ({ roma: false, tr: false });
+    }
+    readonly property string shownCurrentRomanization: root.wantRomanization
+        && root.duetAnnotationAllowance.roma && source.lyricState === "ok"
+        ? root.effectiveRomanization : ""
+    readonly property string shownCurrentTranslation: root.wantTranslation
+        && root.duetAnnotationAllowance.tr && source.lyricState === "ok"
         ? source.currentTranslation : ""
+    // In "both" mode, stack romanization above translation when both are
+    // present, allowed, and distinct; when only one remains, show it in the
+    // primary secondary slot at full secondary size.
+    readonly property bool dualSecondaryLines: root.shownCurrentRomanization.length > 0
+        && root.shownCurrentTranslation.length > 0
+        && root.shownCurrentRomanization.trim().toLowerCase()
+           !== root.shownCurrentTranslation.trim().toLowerCase()
+    readonly property string effectiveSecondaryLyric: root.shownCurrentRomanization.length > 0
+        ? root.shownCurrentRomanization : root.shownCurrentTranslation
+    readonly property string effectiveTertiaryLyric: root.dualSecondaryLines
+        ? root.shownCurrentTranslation : ""
     readonly property color effectiveSecondaryLyricColor: root.secondaryLyricColorEnabled
         ? root.secondaryLyricColor
         : Qt.rgba(root.textColor.r, root.textColor.g, root.textColor.b, 0.68)
@@ -204,10 +243,34 @@ Item {
         && root.source.lyricState === "ok"
         && root.source.playbackStatus !== "Stopped" && root.source.trackTitle.length > 0
 
-    // DESIGN.md decision 80. The test stand-ins for LyricSource carry no next
-    // line.
+    // DESIGN.md decision 80. The test stand-ins for LyricSource carry no next,
+    // companion, or background line.
     readonly property string effectiveNextText: root.showNextLine && !root.panelMode && root.showingLyrics
         ? (root.source.nextText ?? "") : ""
+    readonly property string effectiveCompanionText: !root.panelMode && root.showingLyrics
+        ? (root.source.companionText ?? "") : ""
+    readonly property string effectiveCompanionRomanization: {
+        const roma = root.source.companionRomanization ?? "";
+        if (root.effectiveCompanionText.length === 0 || roma.length === 0) return "";
+        if (roma.trim().toLowerCase() === root.effectiveCompanionText.trim().toLowerCase()) return "";
+        return roma;
+    }
+    readonly property string effectiveCompanionTranslation: root.effectiveCompanionText.length > 0
+        ? (root.source.companionTranslation ?? "") : ""
+    readonly property string shownCompanionRomanization: root.wantRomanization
+        && root.duetAnnotationAllowance.roma ? root.effectiveCompanionRomanization : ""
+    readonly property string shownCompanionTranslation: root.wantTranslation
+        && root.duetAnnotationAllowance.tr ? root.effectiveCompanionTranslation : ""
+    readonly property bool dualCompanionSecondaryLines: root.shownCompanionRomanization.length > 0
+        && root.shownCompanionTranslation.length > 0
+        && root.shownCompanionRomanization.trim().toLowerCase()
+           !== root.shownCompanionTranslation.trim().toLowerCase()
+    readonly property string effectiveCompanionSecondaryLyric: root.shownCompanionRomanization.length > 0
+        ? root.shownCompanionRomanization : root.shownCompanionTranslation
+    readonly property string effectiveCompanionTertiaryLyric: root.dualCompanionSecondaryLines
+        ? root.shownCompanionTranslation : ""
+    readonly property string effectiveBackgroundText: !root.panelMode && root.showingLyrics
+        ? (root.source.backgroundText ?? "") : ""
 
     // When separate word colours are off, word-by-word lyrics follow textColor
     // at the default unsung/active/sung opacities so changing Text color keeps
@@ -247,6 +310,18 @@ Item {
             ? root.source.currentSyntheticWords
             : root.source.currentWords)
         : []
+    readonly property var effectiveCompanionWords: root.wordByWord
+        && root.effectiveCompanionText.length > 0
+        ? (root.syntheticWordByWord && (root.source.companionWords ?? []).length === 0
+            ? (root.source.companionSyntheticWords ?? [])
+            : (root.source.companionWords ?? []))
+        : []
+    readonly property var effectiveBackgroundWords: root.wordByWord
+        && root.effectiveBackgroundText.length > 0
+        ? (root.syntheticWordByWord && (root.source.backgroundWords ?? []).length === 0
+            ? (root.source.backgroundSyntheticWords ?? [])
+            : (root.source.backgroundWords ?? []))
+        : []
 
     // Pulled per frame rather than pushed from a timer (DESIGN.md decision
     // 38): a frame-driven source stops by itself while the window is not
@@ -260,6 +335,8 @@ Item {
     // Covers both edges the frame pull cannot: the line changing while paused,
     // and playback resuming after the animation had stopped itself.
     readonly property string lyricPositionCue: root.source.currentText
+        + "\u0000" + (root.source.companionText ?? "")
+        + "\u0000" + (root.source.backgroundText ?? "")
         + "\u0000" + root.source.playbackStatus
     onLyricPositionCueChanged: root.syncLyricPosition()
     Component.onCompleted: root.syncLyricPosition()
@@ -277,6 +354,8 @@ Item {
     // otherwise stop positionMs and leave every particle hanging in the air
     // until the next line with words. With no particles it is -Infinity.
     readonly property bool wordClockRunning: (root.effectiveWords.length > 0
+            || root.effectiveCompanionWords.length > 0
+            || root.effectiveBackgroundWords.length > 0
             || root.lyricPositionMs < lyric.particlesAliveUntilMs)
         && root.source.playbackStatus === "Playing"
         && (root.panelMode || root.shouldBeVisible)
@@ -450,6 +529,12 @@ Item {
             brightnessStrength: root.wordBrightnessPercent / 100
             blurGlowEnabled: root.wordBlurGlow
             lineHeightFactor: Math.max(root.lineHeightMinPercent, root.lineHeightPercent) / 100
+            companionText: root.effectiveCompanionText
+            companionSecondaryLyricText: root.effectiveCompanionSecondaryLyric
+            companionTertiaryLyricText: root.effectiveCompanionTertiaryLyric
+            companionWords: root.effectiveCompanionWords
+            backgroundText: root.effectiveBackgroundText
+            backgroundWords: root.effectiveBackgroundWords
             nextText: root.effectiveNextText
             // The settings page does not guard a hand-edited value.
             nextLineBlurPercent: Math.max(0, Math.min(100, root.nextLineBlurPercent))

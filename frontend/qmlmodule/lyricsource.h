@@ -29,7 +29,18 @@ class LyricSource : public QObject
     Q_PROPERTY(QString currentText READ currentText NOTIFY currentLineChanged)
     Q_PROPERTY(QString currentTranslation READ currentTranslation NOTIFY currentLineChanged)
     Q_PROPERTY(QString currentRomanization READ currentRomanization NOTIFY currentLineChanged)
+    Q_PROPERTY(bool currentIsBackground READ currentIsBackground NOTIFY currentLineChanged)
     Q_PROPERTY(QVariantList currentWords READ currentWords NOTIFY currentLineChanged)
+    Q_PROPERTY(int companionLineIndex READ companionLineIndex NOTIFY companionLineChanged)
+    Q_PROPERTY(QString companionText READ companionText NOTIFY companionLineChanged)
+    Q_PROPERTY(QString companionTranslation READ companionTranslation NOTIFY companionLineChanged)
+    Q_PROPERTY(QString companionRomanization READ companionRomanization NOTIFY companionLineChanged)
+    Q_PROPERTY(QVariantList companionWords READ companionWords NOTIFY companionLineChanged)
+    Q_PROPERTY(QVariantList companionSyntheticWords READ companionSyntheticWords NOTIFY companionLineChanged)
+    Q_PROPERTY(int backgroundLineIndex READ backgroundLineIndex NOTIFY backgroundLineChanged)
+    Q_PROPERTY(QString backgroundText READ backgroundText NOTIFY backgroundLineChanged)
+    Q_PROPERTY(QVariantList backgroundWords READ backgroundWords NOTIFY backgroundLineChanged)
+    Q_PROPERTY(QVariantList backgroundSyntheticWords READ backgroundSyntheticWords NOTIFY backgroundLineChanged)
     // DESIGN.md decision 80: the first line to move into the current place
     // after the offset-adjusted position, the last of them when several share
     // that start. Empty after the last line. It changes on its own when the
@@ -96,7 +107,18 @@ public:
     QString currentText() const;
     QString currentTranslation() const;
     QString currentRomanization() const;
+    bool currentIsBackground() const;
     QVariantList currentWords() const;
+    int companionLineIndex() const;
+    QString companionText() const;
+    QString companionTranslation() const;
+    QString companionRomanization() const;
+    QVariantList companionWords() const;
+    QVariantList companionSyntheticWords() const;
+    int backgroundLineIndex() const;
+    QString backgroundText() const;
+    QVariantList backgroundWords() const;
+    QVariantList backgroundSyntheticWords() const;
     QString nextText() const;
     int currentLineIndex() const;
     int nextLineIndex() const;
@@ -145,6 +167,8 @@ Q_SIGNALS:
     void trackChanged();
     void leadInMsChanged();
     void currentLineChanged();
+    void companionLineChanged();
+    void backgroundLineChanged();
     void nextLineChanged();
     void currentPositionChanged();
     void offsetChanged();
@@ -214,6 +238,8 @@ private:
     bool m_globalOffsetEnabled = false;
     int m_leadInMs = 0;
     int m_currentLine = -1;
+    int m_companionLine = -1;
+    int m_backgroundLine = -1;
     // The text is kept rather than read back from m_lines: by the time
     // updateCurrentLine() runs a new document has replaced the old one, and
     // only the old text tells whether the same index now holds other text.

@@ -36,6 +36,16 @@ Item {
     property bool blurGlowEnabled: false
     property real lineHeightFactor: 1.25
 
+    // Parallel duet line (earlier overlapping main vocal) and small background
+    // vocal strip (x-bg). Both are desktop-only; LyricsView keeps them empty in
+    // panel mode.
+    property string companionText: ""
+    property string companionSecondaryLyricText: ""
+    property string companionTertiaryLyricText: ""
+    property var companionWords: []
+    property string backgroundText: ""
+    property var backgroundWords: []
+
     // DESIGN.md decision 80: the next line, "" when none is to be shown --
     // LyricsView has already applied every condition for showing it.
     property string nextText: ""
@@ -125,6 +135,14 @@ Item {
     property string shownTertiaryLyric: ""
     property var shownWords: []
     property string shownNextText: ""
+    property string shownCompanionText: ""
+    property string shownCompanionSecondaryLyric: ""
+    property string shownCompanionTertiaryLyric: ""
+    property var shownCompanionWords: []
+    property real companionFade: 0
+    property string shownBackgroundText: ""
+    property var shownBackgroundWords: []
+    property real backgroundFade: 0
     // What the last switch saw, for telling the next one apart. Taken after the
     // comparison, on every change of either line, the next line alone included
     // (the intro seeking into an interlude moves only the next line).
@@ -177,10 +195,13 @@ Item {
     // before the switch. With no current line, clamp the retained height so the
     // next line stays inside the lyric area.
     readonly property real gap: Math.round(root.fontSize * 0.12)
+    readonly property real companionGap: Math.round(root.fontSize * 0.25)
     readonly property real lineBoxHeight: pool.count > 0 ? root.blocks()[0].lineHeight : 0
     readonly property real secondaryLineBoxHeight: pool.count > 0 ? root.blocks()[0].secondaryLineHeight : 0
     readonly property real dualSecondaryBoxHeight: pool.count > 0 ? root.blocks()[0].dualSecondaryHeight : 0
     readonly property real nextLineHeight: root.lineBoxHeight * root.nextLineScale
+    readonly property int backgroundFontSize: Math.max(10, Math.round(root.fontSize * 0.72))
+    readonly property real backgroundLineBoxHeight: Math.ceil(root.backgroundFontSize * root.lineHeightFactor)
     readonly property real incomingSecondaryHeight: root.tertiaryLyricText.length > 0
         ? root.dualSecondaryBoxHeight
         : (root.secondaryLyricText.length > 0 ? root.secondaryLineBoxHeight : 0)
@@ -192,23 +213,41 @@ Item {
                   ? root.currentBlock.height : 0,
               root.lineBoxHeight + root.incomingSecondaryHeight)
         : 0
+    readonly property real incomingCompanionSecondaryHeight: root.companionTertiaryLyricText.length > 0
+        ? root.dualSecondaryBoxHeight
+        : (root.companionSecondaryLyricText.length > 0 ? root.secondaryLineBoxHeight : 0)
+    readonly property real incomingCompanionHeight: root.companionText.length > 0
+        ? root.lineBoxHeight + root.incomingCompanionSecondaryHeight + root.companionGap : 0
+    readonly property real incomingBackgroundHeight: root.backgroundText.length > 0
+        ? root.backgroundLineBoxHeight + root.gap : 0
     readonly property bool nextLineFits: root.height <= 0 || root.lineBoxHeight <= 0
-        || (root.incomingCurrentHeight > 0
-            ? root.incomingCurrentHeight + root.gap + root.nextLineHeight <= root.height + 0.5
+        || (root.incomingCompanionHeight + root.incomingCurrentHeight + root.incomingBackgroundHeight > 0
+            ? root.incomingCompanionHeight + root.incomingCurrentHeight + root.incomingBackgroundHeight
+              + root.gap + root.nextLineHeight <= root.height + 0.5
             : root.nextLineHeight <= root.height + 0.5)
     readonly property string fittedNextText: root.nextLineFits ? root.nextText : ""
     property real lastCurrentHeight: 0
     readonly property real currentPlaceHeight: root.currentBlock ? root.currentBlock.height
+        : root.shownCompanionText.length > 0 ? 0
         : root.lastCurrentHeight > 0 ? root.lastCurrentHeight : root.lineBoxHeight
     readonly property real activePlaceHeight: root.currentBlock ? root.currentBlock.height
+        : root.shownCompanionText.length > 0 ? 0
         : (root.height > 0 && root.nextBlock
            ? Math.min(root.currentPlaceHeight, Math.max(0, root.height - root.gap - root.nextLineHeight))
            : root.currentPlaceHeight)
-    readonly property real groupHeight: root.activePlaceHeight
+    readonly property real companionSpan: root.shownCompanionText.length > 0
+        ? (companionBlock.implicitHeight + (root.activePlaceHeight > 0 ? root.companionGap : 0)) * root.companionFade : 0
+    readonly property real backgroundSpan: root.shownBackgroundText.length > 0
+        ? (backgroundLine.implicitHeight + (root.activePlaceHeight > 0 || root.companionSpan > 0 ? root.gap : 0)) * root.backgroundFade : 0
+    readonly property real groupHeight: root.companionSpan + root.activePlaceHeight + root.backgroundSpan
         + (root.nextBlock ? root.gap + root.nextLineHeight : 0)
-    readonly property real currentY: root.panelMode || root.groupHeight <= root.height
+    readonly property real groupTop: root.panelMode || root.groupHeight <= root.height
         ? (root.height - root.groupHeight) / 2 : 0
-    readonly property real nextY: root.currentY + root.activePlaceHeight + root.gap
+    readonly property real companionY: root.groupTop
+    readonly property real currentY: root.groupTop + root.companionSpan
+    readonly property real backgroundY: root.currentY + root.activePlaceHeight
+        + (root.activePlaceHeight > 0 || root.companionSpan > 0 ? root.gap : 0)
+    readonly property real nextY: root.currentY + root.activePlaceHeight + root.backgroundSpan + root.gap
 
     // ---- Motion. Every moving value of every block is a tween over one shared
     // clock -- { from, to, t0, dur, kind } -- or a plain number at rest. The
@@ -274,6 +313,91 @@ Item {
         return role === "next"
             ? { slide: 0, scale: root.nextLineScale, opacity: 1, grow: 0, veil: 1, rise: 0, fall: 0, secondary: 0 }
             : { slide: 0, scale: 1, opacity: 1, grow: 1, veil: 0, rise: 0, fall: 0, secondary: 1 };
+    }
+
+    NumberAnimation {
+        id: companionFadeAnim
+        target: root
+        property: "companionFade"
+        duration: root.crossfadeMs
+        easing.type: Easing.OutCubic
+        onFinished: {
+            if (root.companionFade <= 0 && root.companionText.length === 0) {
+                root.shownCompanionText = "";
+                root.shownCompanionSecondaryLyric = "";
+                root.shownCompanionTertiaryLyric = "";
+                root.shownCompanionWords = [];
+            }
+        }
+    }
+    NumberAnimation {
+        id: backgroundFadeAnim
+        target: root
+        property: "backgroundFade"
+        duration: root.crossfadeMs
+        easing.type: Easing.OutCubic
+        onFinished: {
+            if (root.backgroundFade <= 0 && root.backgroundText.length === 0) {
+                root.shownBackgroundText = "";
+                root.shownBackgroundWords = [];
+            }
+        }
+    }
+    function syncCompanion(instantPromote) {
+        const animate = !instantPromote && root.effectiveAnimationMode !== "none";
+        if (root.companionText.length > 0) {
+            companionFadeAnim.stop();
+            root.shownCompanionText = root.companionText;
+            root.shownCompanionSecondaryLyric = root.companionSecondaryLyricText;
+            root.shownCompanionTertiaryLyric = root.companionTertiaryLyricText;
+            root.shownCompanionWords = root.companionWords;
+            if (!animate) {
+                root.companionFade = 1;
+            } else if (root.companionFade < 1) {
+                companionFadeAnim.from = root.companionFade;
+                companionFadeAnim.to = 1;
+                companionFadeAnim.start();
+            }
+        } else if (root.shownCompanionText.length > 0) {
+            companionFadeAnim.stop();
+            if (!animate) {
+                root.companionFade = 0;
+                root.shownCompanionText = "";
+                root.shownCompanionSecondaryLyric = "";
+                root.shownCompanionTertiaryLyric = "";
+                root.shownCompanionWords = [];
+            } else {
+                companionFadeAnim.from = root.companionFade;
+                companionFadeAnim.to = 0;
+                companionFadeAnim.start();
+            }
+        }
+    }
+    function syncBackground() {
+        const animate = root.effectiveAnimationMode !== "none";
+        if (root.backgroundText.length > 0) {
+            backgroundFadeAnim.stop();
+            root.shownBackgroundText = root.backgroundText;
+            root.shownBackgroundWords = root.backgroundWords;
+            if (!animate) {
+                root.backgroundFade = 1;
+            } else if (root.backgroundFade < 1) {
+                backgroundFadeAnim.from = root.backgroundFade;
+                backgroundFadeAnim.to = 1;
+                backgroundFadeAnim.start();
+            }
+        } else if (root.shownBackgroundText.length > 0) {
+            backgroundFadeAnim.stop();
+            if (!animate) {
+                root.backgroundFade = 0;
+                root.shownBackgroundText = "";
+                root.shownBackgroundWords = [];
+            } else {
+                backgroundFadeAnim.from = root.backgroundFade;
+                backgroundFadeAnim.to = 0;
+                backgroundFadeAnim.start();
+            }
+        }
     }
 
     NumberAnimation {
@@ -441,6 +565,11 @@ Item {
             && root.shownTertiaryLyric === root.tertiaryLyricText
             && root.wordsKey(root.shownWords) === root.wordsKey(root.words)
             && root.shownLineIndex === root.currentLineIndex;
+        const annotationsOnlyChanged = !currentSame
+            && root.currentBlock !== null
+            && root.shownLineIndex === root.currentLineIndex
+            && root.shownText === root.lyricText
+            && root.wordsKey(root.shownWords) === root.wordsKey(root.words);
         const nextSame = root.shownNextText === root.fittedNextText;
         // A line arrives in sequence when its index and its text are both
         // those of the line that was next, with lyrics shown before and after
@@ -463,7 +592,30 @@ Item {
         root.shownNextLineIndex = root.nextLineIndex;
         root.shownNextLineText = root.nextLineText;
         root.shownLyrics = root.showingLyrics;
+        const oldMatchedCompanion = root.currentBlock && root.companionText.length > 0
+            && root.currentBlock.lyricText === root.companionText;
+        const mode = root.effectiveAnimationMode;
+        const willPushUp = mode === "slide" && !currentSame && sequential;
+        if (!(willPushUp && oldMatchedCompanion)) {
+            root.syncCompanion(oldMatchedCompanion || annotationsOnlyChanged);
+        }
+        root.syncBackground();
         if (currentSame && nextSame) {
+            return;
+        }
+        if (annotationsOnlyChanged) {
+            root.shownSecondaryLyric = root.secondaryLyricText;
+            root.shownTertiaryLyric = root.tertiaryLyricText;
+            root.currentBlock.secondaryLyricText = root.secondaryLyricText;
+            root.currentBlock.tertiaryLyricText = root.tertiaryLyricText;
+            root.shownNextText = root.fittedNextText;
+            if (!nextSame) {
+                if (mode === "none") {
+                    root.snap(false, true);
+                } else {
+                    root.crossfade(false, true);
+                }
+            }
             return;
         }
         if (!currentSame) {
@@ -477,10 +629,9 @@ Item {
         }
         root.shownNextText = root.fittedNextText;
 
-        const mode = root.effectiveAnimationMode;
         if (mode === "none") {
             root.snap(!currentSame, !nextSame);
-        } else if (mode === "slide" && !currentSame && sequential) {
+        } else if (willPushUp) {
             root.pushUp();
         } else if (mode === "slide" && !currentSame && interlude) {
             root.endInInterlude();
@@ -557,6 +708,8 @@ Item {
     // measured to where the new layout puts the current place.
     function pushUp() {
         const old = root.currentBlock;
+        const oldBecameCompanion = old && root.companionText.length > 0
+            && old.lyricText === root.companionText;
         const candidate = root.nextBlock;
         const promoted = candidate && root.lyricText.length > 0
             && candidate.lyricText === root.lyricText ? candidate : null;
@@ -564,13 +717,19 @@ Item {
         const promotedFrom = promoted ? promoted.y : 0;
         const oldHeight = old ? old.height : 0;
         if (old) {
-            root.freeze(old, "done", root.clockMs + root.exitMs);
+            if (oldBecameCompanion) {
+                root.freeze(old, "gone", root.clockMs);
+                root.release(old);
+                root.syncCompanion(true);
+            } else {
+                root.freeze(old, "done", root.clockMs + root.exitMs);
+            }
         }
         if (stale) {
             root.freeze(stale, "gone", root.clockMs + root.crossfadeMs);
         }
         root.nextBlock = null;
-        const busy = [old, stale, promoted];
+        const busy = [oldBecameCompanion ? null : old, stale, promoted];
         let entering = null;
         if (promoted) {
             root.showCurrent(promoted);
@@ -587,7 +746,7 @@ Item {
         // The two lines move together, the old one ending a gap above the
         // new one wherever the new layout puts it.
         const travel = promoted ? promotedFrom - root.currentY : oldHeight + root.gap;
-        if (old) {
+        if (old && !oldBecameCompanion) {
             root.exit(old, travel);
         }
         if (stale) {
@@ -620,6 +779,8 @@ Item {
             root.shownNextLineIndex = root.nextLineIndex;
             root.shownNextLineText = root.nextLineText;
             root.shownLyrics = root.showingLyrics;
+            root.syncCompanion(true);
+            root.syncBackground();
             root.snap(true, true);
         }
         return root.placed;
@@ -629,6 +790,12 @@ Item {
     onSecondaryLyricTextChanged: switchTimer.restart()
     onTertiaryLyricTextChanged: switchTimer.restart()
     onWordsChanged: switchTimer.restart()
+    onCompanionTextChanged: switchTimer.restart()
+    onCompanionSecondaryLyricTextChanged: switchTimer.restart()
+    onCompanionTertiaryLyricTextChanged: switchTimer.restart()
+    onCompanionWordsChanged: switchTimer.restart()
+    onBackgroundTextChanged: switchTimer.restart()
+    onBackgroundWordsChanged: switchTimer.restart()
     onFittedNextTextChanged: switchTimer.restart()
     onCurrentLineIndexChanged: switchTimer.restart()
     onNextLineIndexChanged: switchTimer.restart()
@@ -664,6 +831,70 @@ Item {
             id: blocksOrigin
             x: stage.margin
             y: -stage.y
+
+            LyricBlock {
+                id: companionBlock
+                objectName: "companionLyricBlock"
+                y: root.companionY
+                z: 4
+                width: root.width
+                visible: root.shownCompanionText.length > 0 && root.companionFade > 0
+                opacity: root.companionFade
+                lyricText: root.shownCompanionText
+                secondaryLyricText: root.shownCompanionSecondaryLyric
+                tertiaryLyricText: root.shownCompanionTertiaryLyric
+                textColor: root.textColor
+                secondaryLyricColor: root.secondaryLyricColor
+                strokeEnabled: root.strokeEnabled
+                strokeColor: root.strokeColor
+                fontFamily: root.fontFamily
+                fontSize: root.fontSize
+                fontWeight: root.fontWeight
+                secondaryLyricFontFamily: root.secondaryLyricFontFamily
+                secondaryLyricFontSize: root.secondaryLyricFontSize
+                secondaryLyricFontWeight: root.secondaryLyricFontWeight
+                secondaryLyricFontItalic: root.secondaryLyricFontItalic
+                overflowMode: root.overflowMode
+                words: root.shownCompanionWords
+                positionMs: companionBlock.words.length > 0 ? root.positionMs : 0
+                unsungColor: root.unsungColor
+                activeColor: root.activeColor
+                sungColor: root.sungColor
+                liftEnabled: root.liftEnabled
+                liftEm: root.liftEm
+                brightnessEnabled: root.brightnessEnabled
+                brightnessStrength: root.brightnessStrength
+                blurGlowEnabled: root.blurGlowEnabled
+                lineHeightFactor: root.lineHeightFactor
+            }
+
+            LyricLine {
+                id: backgroundLine
+                objectName: "backgroundLyricLine"
+                y: root.backgroundY
+                z: 4
+                width: root.width
+                visible: root.shownBackgroundText.length > 0 && root.backgroundFade > 0
+                opacity: 0.85 * root.backgroundFade
+                lineText: root.shownBackgroundText
+                textColor: root.textColor
+                strokeEnabled: root.strokeEnabled
+                strokeColor: root.strokeColor
+                fontFamily: root.fontFamily
+                fontSize: root.backgroundFontSize
+                fontWeight: root.fontWeight
+                overflowMode: root.overflowMode
+                words: root.shownBackgroundWords
+                positionMs: backgroundLine.words.length > 0 ? root.positionMs : 0
+                unsungColor: root.unsungColor
+                activeColor: root.activeColor
+                sungColor: root.sungColor
+                liftEnabled: false
+                brightnessEnabled: root.brightnessEnabled
+                brightnessStrength: root.brightnessStrength
+                blurGlowEnabled: root.blurGlowEnabled
+                lineHeightFactor: root.lineHeightFactor
+            }
 
             Repeater {
                 id: pool

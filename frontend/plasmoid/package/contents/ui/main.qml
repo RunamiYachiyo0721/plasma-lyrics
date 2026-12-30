@@ -341,6 +341,7 @@ PlasmoidItem {
         // DESIGN.md decision 80: desktop only; the panel has no keys for it.
         showNextLine: desktopTheme.value("ShowNextLine")
         nextLineBlurPercent: desktopTheme.value("NextLineBlur")
+        duetCompactOrder: root.appletConfig.desktopDuetCompactOrder
         secondaryLyricSource: desktopTheme.value("SecondaryLyricSource")
         secondaryLyricColorEnabled: desktopTheme.value("SecondaryLyricColorEnabled")
         secondaryLyricColor: desktopTheme.value("SecondaryLyricColor")

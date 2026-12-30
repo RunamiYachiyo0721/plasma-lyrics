@@ -1146,6 +1146,33 @@ private Q_SLOTS:
         QVERIFY(!finished.last().at(4).toString().isEmpty());
         QCOMPARE(failed.size(), 0);
     }
+
+    void duetCompanionAndBackgroundLinesExposeThroughSnapshot()
+    {
+        QTemporaryDir directory;
+        const QString path = directory.filePath(QStringLiteral("runtime/state.json"));
+        LyricLine duetA = plainLine(1000, 5000, QStringLiteral("Voice A"));
+        duetA.translation = QStringLiteral("声部A");
+        duetA.romanization = QStringLiteral("voice a");
+        duetA.words = QList<LyricWord>{{1000, 5000, QStringLiteral("Voice A"), std::nullopt}};
+        LyricLine duetB = plainLine(2000, 6000, QStringLiteral("Voice B"));
+        duetB.words = QList<LyricWord>{{2000, 6000, QStringLiteral("Voice B"), std::nullopt}};
+        LyricLine bg = plainLine(2000, 5500, QStringLiteral("(harmony)"));
+        bg.background = true;
+        bg.words = QList<LyricWord>{{2000, 5500, QStringLiteral("(harmony)"), std::nullopt}};
+
+        writeDocumentSnapshot(path, 1, {duetA, duetB, bg}, 2500);
+        LyricSource source([] { return 1000000000LL; });
+        source.setSnapshotPath(path);
+
+        QCOMPARE(source.currentText(), QStringLiteral("Voice B"));
+        QCOMPARE(source.companionText(), QStringLiteral("Voice A"));
+        QCOMPARE(source.companionTranslation(), QStringLiteral("声部A"));
+        QCOMPARE(source.companionRomanization(), QStringLiteral("voice a"));
+        QCOMPARE(source.companionWords().size(), 1);
+        QCOMPARE(source.backgroundText(), QStringLiteral("(harmony)"));
+        QCOMPARE(source.backgroundWords().size(), 1);
+    }
 };
 
 QTEST_GUILESS_MAIN(LyricSourceTest)

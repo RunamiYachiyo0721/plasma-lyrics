@@ -136,6 +136,10 @@
          Plasma::Applet::configChanged() calls load(). So main.qml clamps a hand
          edited value itself. -->
     <entry name="desktopLeadInMs" type="Int"><default>2000</default><min>0</min><max>5000</max></entry>
+    <!-- When desktop widget height cannot fit both concurrent duet lines and
+         all secondary lines, hide romanization or translation across both
+         lines together first (romanization-first or translation-first). -->
+    <entry name="desktopDuetCompactOrder" type="String"><default>romanization-first</default></entry>
 
     <!-- DESIGN.md decision 76: auto follows whether the Plasma style, which
          draws the plate and the panel, is light or dark; light and dark pin one
